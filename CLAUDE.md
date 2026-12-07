@@ -116,4 +116,5 @@ maimai でらっくすの実績プレート表・未達成楽曲一覧・定数�
 - 送るもの：Firestore の `stats_users`（テストは `test_stats_users`）の ID の文書に `{v, at, r}` を上書き。`r` は `[[曲名|種類|難易度, 達成率×10000, FC段階, FS段階, 星], …]` の JSON（MASTER・Re:MASTER の遊んだ譜面だけ）。参加をやめたら文書を消す。
 - 集計：GitHub Actions（`.github/workflows/stats.yml` → `tools/aggregate_stats.py`）が毎日 0:00（日本時間）に全部読み、`stats` ブランチに `stats.json`／`test_stats.json` を置く。ありえない記録・全く同じ中身は数えない。読み込みの鍵は GitHub の Secrets `FIREBASE_SA`（ユーザーが登録。Claude は扱わない）。
 - 表示：曲の詳細の「maiツール利用者の達成率」。遊んだ人が `STATS_MIN_PLAYERS`（10）人未満の譜面は%を出さず「集計中」と出す。見出しの横は「11/28 集計」のような集計日だけ（人数は出さない）。項目は SSS・SSS+・FC・FC+・AP・AP+・FDX・FDX+・☆4〜☆7（見出しは文字でなくマーク）。達成した人が `STATS_FEW`（9）人以下なら人数も出し、統計に参加していて自分も入っていれば👑と「あなた含む」、自分1人なら「あなただけ！」と金色の枠。1人以上いて0.1%に届かないときは「0.1%未満」。表示する場所はノーツ数の次。
+- Android でホーム画面に追加した maiツール（アプリ）は、NET のページから postMessage で送れない。なので import.js は Android のとき、記録を deflate で圧縮して base64url にし、maiツールを開くアドレス `#/import?z=…` に入れて渡す（postMessage も並行して送る。`at` が同じものは2回取り込まない）。サイトは読んだらすぐアドレスから消し、30分より古いものは使わない。
 - 取り込みコードの版：今のブックマーク（取り込みコード）は `window.__maiplateLV=3` を渡す。import.js と サイトは、これが無い（Ver2.2以前の）コードからの取り込みを止めて「取り込みコードを最新のものに編集したうえで再度お試し下さい。」と出す。取り込みコードを変えたら数字を上げる。

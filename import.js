@@ -227,19 +227,44 @@ choose().then(function(m){
       try{ if (w && !w.closed) w.postMessage(p, O); }catch(e){}
     }, 500);
   }
+  /* Android\uff1a\u30db\u30fc\u30e0\u753b\u9762\u306b\u8ffd\u52a0\u3057\u305f mai\u30c4\u30fc\u30eb\uff08\u30a2\u30d7\u30ea\uff09\u304c\u958b\u304f\u3068\u3001\u3053\u306e\u30da\u30fc\u30b8\u304b\u3089\u306f\u9001\u308c\u306a\u3044\u3002
+     \u306a\u306e\u3067\u3001\u8a18\u9332\u3092\u5727\u7e2e\u3057\u3066 mai\u30c4\u30fc\u30eb\u3092\u958b\u304f\u30a2\u30c9\u30ec\u30b9\uff08# \u306e\u5f8c\u308d\uff09\u306b\u5165\u308c\u3066\u6e21\u3059 */
+  var packed = '';
   function openAndSend(){
-    w = window.open(T + '#/import', 'maiplate');
+    w = window.open(T + '#/import' + (packed ? '?z=' + packed : ''), 'maiplate');
+    if (packed){
+      /* \u30a2\u30d7\u30ea\u3067\u958b\u3044\u305f\u3068\u304d\u306f w \u304c\u4f7f\u3048\u306a\u3044\u3053\u3068\u304c\u3042\u308b\u3002\u30a2\u30c9\u30ec\u30b9\u3067\u6e21\u3057\u3066\u3044\u308b\u306e\u3067\u3001\u305d\u306e\u307e\u307e\u6848\u5185\u3059\u308b */
+      say('mai\u30c4\u30fc\u30eb\u3092\u958b\u304d\u307e\u3057\u305f\uff08' + rec.length + '\u8b5c\u9762\uff09\u3002mai\u30c4\u30fc\u30eb\u3067\u300c\u53d6\u308a\u8fbc\u307f\u307e\u3057\u305f\u300d\u3068\u51fa\u305f\u3089\u5b8c\u4e86\u3067\u3059\u3002', '\u3082\u3046\u4e00\u5ea6\u958b\u304f', openAndSend);
+      send();
+      return;
+    }
     if (!w){ say('mai\u30c4\u30fc\u30eb\u3092\u958b\u3051\u307e\u305b\u3093\u3067\u3057\u305f\u3002\u30dd\u30c3\u30d7\u30a2\u30c3\u30d7\u3092\u8a31\u53ef\u3057\u3066\u3001\u3082\u3046\u4e00\u5ea6\u62bc\u3057\u3066\u304f\u3060\u3055\u3044\u3002', 'mai\u30c4\u30fc\u30eb\u306b\u9001\u308b', openAndSend); return; }
     say('mai\u30c4\u30fc\u30eb\u3078\u9001\u3063\u3066\u3044\u307e\u3059\u2026\uff08' + rec.length + '\u8b5c\u9762\uff09', 'mai\u30c4\u30fc\u30eb\u3092\u958b\u304f', openAndSend);
     send();
+  }
+  function packForUrl(){
+    if (!/Android/i.test(navigator.userAgent) || typeof CompressionStream === 'undefined') return Promise.resolve('');
+    try {
+      var bytes = new TextEncoder().encode(JSON.stringify(p));
+      var cs = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+      return new Response(cs).arrayBuffer().then(function(buf){
+        var u = new Uint8Array(buf), bin = '';
+        for (var i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }).catch(function(){ return ''; });
+    } catch(e){ return Promise.resolve(''); }
   }
   if (w && !w.closed){
     /* PC\uff1a\u958b\u3044\u3066\u3042\u308b\u30bf\u30d6\u3078\u305d\u306e\u307e\u307e\u9001\u308b */
     say('mai\u30c4\u30fc\u30eb\u3078\u9001\u3063\u3066\u3044\u307e\u3059\u2026\uff08' + rec.length + '\u8b5c\u9762\uff09', 'mai\u30c4\u30fc\u30eb\u3092\u958b\u304f', openAndSend);
     send();
   } else {
-    /* \u30b9\u30de\u30db\uff1a\u30dc\u30bf\u30f3\u3092\u62bc\u3057\u305f\u3089 mai\u30c4\u30fc\u30eb\u3092\u958b\u3044\u3066\u9001\u308b */
-    say('\u8aad\u307f\u53d6\u308a\u304c\u7d42\u308f\u308a\u307e\u3057\u305f\uff08' + rec.length + '\u8b5c\u9762\uff09', 'mai\u30c4\u30fc\u30eb\u306b\u9001\u308b', openAndSend);
+    /* \u30b9\u30de\u30db\uff1a\u30dc\u30bf\u30f3\u3092\u62bc\u3057\u305f\u3089 mai\u30c4\u30fc\u30eb\u3092\u958b\u3044\u3066\u9001\u308b\uff08Android \u306f\u5148\u306b\u8a18\u9332\u3092\u5727\u7e2e\u3057\u3066\u304a\u304f\u3002\u30dc\u30bf\u30f3\u3092\u62bc\u3057\u305f\u77ac\u9593\u306b\u958b\u304b\u306a\u3044\u3068\u6b62\u3081\u3089\u308c\u308b\u305f\u3081\uff09 */
+    packForUrl().then(function(z){
+      if (stale()) return;
+      packed = z;
+      say('\u8aad\u307f\u53d6\u308a\u304c\u7d42\u308f\u308a\u307e\u3057\u305f\uff08' + rec.length + '\u8b5c\u9762\uff09', 'mai\u30c4\u30fc\u30eb\u306b\u9001\u308b', openAndSend);
+    });
   }
 }).catch(function(e){
   if (e && e.message === 'stale') return;
