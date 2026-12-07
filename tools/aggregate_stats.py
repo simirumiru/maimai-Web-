@@ -117,7 +117,7 @@ def main():
     for col, fname in COLLECTIONS.items():
         docs = json.load(open(local)).get(col, []) if local else read_firestore(col, token)
         charts, users, dropped = aggregate(docs)
-        res = {'at': f'{jst.month}/{jst.day}', 'users': users, 'c': charts}
+        res = {'at': f'{jst.month}/{jst.day}', 't': f'{jst.hour}:{jst.minute:02d}', 'users': users, 'c': charts}
         with open(os.path.join(outdir, fname), 'w', encoding='utf-8') as f:
             json.dump(res, f, ensure_ascii=False, separators=(',', ':'))
         print(f'{col}: {users} users, {len(charts)} charts, {dropped} dropped')
