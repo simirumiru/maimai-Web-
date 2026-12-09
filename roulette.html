@@ -79,6 +79,13 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .it .v i.wt{color:#c2560c}
 .how{font-size:12px;color:var(--dim);background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:14px;line-height:1.6}
 .how b{color:var(--text)}
+.pb{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:9px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.pb.main{background:#f08a24;border-color:#f08a24;color:#fff}
+.pb.sm{font-size:11px;padding:3px 8px;margin-top:4px;color:var(--dim)}
+.pb.warn{background:#e0464b;border-color:#e0464b;color:#fff}
+.pick{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.pick select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text)}
+.msg{font-size:12px;font-weight:700;color:#0a84b8;margin-top:3px}
 .sr.blank .s{color:var(--faint)}
 @media(max-width:380px){.card{grid-template-columns:70px minmax(0,1fr);gap:10px}.card .jk{width:70px;height:70px}.nm{font-size:15px}.sc{font-size:18px}}
 </style>
@@ -97,6 +104,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 <script>
 (function(){
   var SHEET_ID = '1Hg2bsBVv1HGvBHU-VzgHSYjKMBEBTQ5-yTeVrnpkrp4';
+  // 代行の登録はスプレッドシートの Apps Script（ウェブアプリ）に送って「プレイ」の列に書き込む。空なら登録ボタンは「準備中」
+  var GAS_URL = '';
   var URL = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent('一覧');
   var STAFF = ['るみる', 'ちはや', 'よっしー', 'つかさ', 'ラクーン', 'まる', 'らと', 'こだまだ〜'];
   /* レベルの色は maiツールと同じ */
@@ -122,7 +131,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   function jackets(name){
     var base = name.replace(/[\\\/:*?"<>|]/g, '_').replace(/[ .]+$/, '');
     var list = [], seen = {};
-    [base, base.replace(/\./g, '_'), name].forEach(function(b){
+    [base, base.replace(/\u3000/g, ' '), base.replace(/\./g, '_'), name].forEach(function(b){  // 全角スペースは半角にしたファイル名のこともある
       var forms = [b]; if (b.normalize) forms.push(b.normalize('NFD'));
       forms.forEach(function(f){ ['.webp', '.png', '.jpg'].forEach(function(e){
         var u = 'songs/' + encodeURIComponent(f) + e; if (!seen[u]){ seen[u] = 1; list.push(u); }
@@ -167,9 +176,41 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     }).join('');
   }
   /* ---- 代行募集 ---- */
+  var picking = null, busy = null, notice = {};
+  function key(r){ return r.k10 + '|' + r.name + '|' + r.by; }
   function proxyRow(r, right){
-    return '<div class="it">' + img(r.name, true) + '<div><div class="t">' + esc(r.name) + '</div><div class="tp">' + lv(r.t, r.k) + mark(r) + '</div><div class="meta">' + (r.player === WANT ? '推薦 ' + esc(r.by) : who(r)) + '</div></div><div class="v">' + right + '</div></div>';
+    var id = esc(key(r)), form = '';
+    if (picking === key(r)){
+      var last = ''; try { last = localStorage.getItem('mmplate_meetup_me_v1') || ''; } catch (e) {}
+      form = '<div class="pick"><select>' + STAFF.filter(function(n){ return n !== r.by; }).map(function(n){ return '<option' + (n === last ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' +
+        '<button class="pb main" data-act="take" data-k="' + id + '">登録する</button><button class="pb" data-act="close" data-k="' + id + '">やめる</button></div>';
+    }
+    return '<div class="it px">' + img(r.name, true) + '<div><div class="t">' + esc(r.name) + '</div><div class="tp">' + lv(r.t, r.k) + mark(r) + '</div><div class="meta">' + (r.player === WANT ? '推薦 ' + esc(r.by) : who(r)) + '</div>' +
+      (notice[key(r)] ? '<div class="msg">' + esc(notice[key(r)]) + '</div>' : '') + form + '</div><div class="v">' + right + '</div></div>';
   }
+  function act(a, r){
+    if (a === 'open'){ picking = key(r); notice = {}; return renderProxy(); }
+    if (a === 'close'){ picking = null; return renderProxy(); }
+    if (a === 'undo'){ notice = {}; notice[key(r)] = ''; picking = null; r.sure = true; return renderProxy(); }
+    var player = a === 'take' ? document.querySelector('#v-proxy .pick select').value : r.player;
+    if (a === 'take'){ try { localStorage.setItem('mmplate_meetup_me_v1', player); } catch (e) {} }
+    busy = key(r); renderProxy();
+    fetch(GAS_URL, {method: 'POST', body: JSON.stringify({act: a === 'take' ? 'take' : 'cancel', k10: r.k10, name: r.name, by: r.by, player: player})})
+      .then(function(res){ return res.json(); })
+      .then(function(j){
+        busy = null; picking = null; r.sure = false; notice = {};
+        if (j && j.ok){ r.player = a === 'take' ? player : WANT; notice[key(r)] = a === 'take' ? '登録しました' : '取り消しました'; }
+        else notice[key(r)] = (j && j.msg) || '登録できませんでした';
+        renderList(); renderStaff(); renderProxy();
+      })
+      .catch(function(){ busy = null; r.sure = false; notice = {}; notice[key(r)] = '通信できませんでした。もう一度お試しください'; renderProxy(); });
+  }
+  document.getElementById('v-proxy').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!b || busy) return;
+    var r = rows.filter(function(x){ return key(x) === b.getAttribute('data-k'); })[0];
+    if (r) act(b.getAttribute('data-act'), r);
+  });
   function renderProxy(){
     var want = rows.filter(function(r){ return r.player === WANT && !r.score; });
     var got = rows.filter(function(r){ return r.player && r.player !== WANT && r.player !== r.by; });
@@ -178,9 +219,18 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
         (rs.length ? rs.map(function(r){ return proxyRow(r, right(r)); }).join('') : '<div class="it"><div></div><div class="meta">' + none + '</div></div>') + '</div>';
     };
     document.getElementById('v-proxy').innerHTML =
-      '<div class="how">代行してくれる人は、スプレッドシートの<b>「プレイ」</b>の列で<b>「代行希望」</b>を<b>自分の名前</b>に変えると登録できます。</div>' +
-      box('代行募集中', '#f08a24', want, function(){ return '<i class="wt">募集中</i>'; }, '募集中の曲はありません') +
-      box('代行が決まった曲', '#7c3aed', got, function(r){ return r.score ? '<b>' + esc(r.score) + '</b>' : '<i>スコアなし</i>'; }, 'まだありません');
+      '<div class="how">代行してくれる人は、曲の<b>「代行する」</b>を押して<b>自分の名前</b>を選ぶと登録できます。間違えたときは「代行が決まった曲」の<b>「取り消す」</b>で戻せます。</div>' +
+      box('代行募集中', '#f08a24', want, function(r){
+        if (busy === key(r)) return '<i>送信中…</i>';
+        if (!GAS_URL) return '<i class="wt">準備中</i>';
+        return picking === key(r) ? '' : '<button class="pb main" data-act="open" data-k="' + esc(key(r)) + '">代行する</button>';
+      }, '募集中の曲はありません') +
+      box('代行が決まった曲', '#7c3aed', got, function(r){
+        if (r.score) return '<b>' + esc(r.score) + '</b>';
+        if (busy === key(r)) return '<i>送信中…</i>';
+        if (!GAS_URL) return '<i>スコアなし</i>';
+        return '<i>スコアなし</i><br><button class="pb sm' + (r.sure ? ' warn' : '') + '" data-act="' + (r.sure ? 'cancel' : 'undo') + '" data-k="' + esc(key(r)) + '">' + (r.sure ? '本当に取り消す' : '取り消す') + '</button>';
+      }, 'まだありません');
   }
   /* ---- 運営別 ---- */
   function state(r){
