@@ -46,6 +46,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .th{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:3px solid var(--c)}
 .th .lv{font-size:15px;padding:2px 10px}
 .th span.n{color:var(--dim);font-size:12px}
+.th b{font-size:15px}
 .kg{border-top:1px solid var(--border)}
 .kg:first-of-type{border-top:0}
 .kh{padding:6px 12px 2px;background:var(--panel2)}
@@ -57,6 +58,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .it .v b{font-family:'Orbitron',sans-serif;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
 .it .v i{font-style:normal;font-size:12px;color:var(--faint);font-weight:700}
 .dai{color:#7c3aed;font-weight:700}
+.want{color:#c2560c;font-weight:700}
 /* 譜面の種類はゲームと同じマーク（maiツールの marks/） */
 .mk{height:16px;width:auto;vertical-align:-3px;margin-right:4px}
 .rem{display:inline-block;font-size:11px;font-weight:700;color:#8a63e6;margin-right:4px}
@@ -70,6 +72,13 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .sr .s{overflow-wrap:anywhere}
 .sr .ok{color:#1e9e5a;font-weight:700;font-size:12px}
 .sr .no{color:var(--faint);font-size:12px}
+.sr .wt{color:#c2560c;font-weight:700;font-size:12px}
+.sr .dz{color:#7c3aed;font-weight:700;font-size:12px}
+/* 代行募集 */
+.tp .lv{min-width:0;font-size:11px;padding:1px 6px;margin-right:5px;vertical-align:-2px}
+.it .v i.wt{color:#c2560c}
+.how{font-size:12px;color:var(--dim);background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:14px;line-height:1.6}
+.how b{color:var(--text)}
 .sr.blank .s{color:var(--faint)}
 @media(max-width:380px){.card{grid-template-columns:70px minmax(0,1fr);gap:10px}.card .jk{width:70px;height:70px}.nm{font-size:15px}.sc{font-size:18px}}
 </style>
@@ -78,9 +87,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 <div class="wrap" id="wrap">
   <h1>運営からの挑戦状</h1>
   <p class="sub" id="status">読み込み中…</p>
-  <nav class="tabs"><a href="#list" data-v="list">一覧</a><a href="#staff" data-v="staff">運営者別</a><a href="#draw" data-v="draw">抽選</a></nav>
+  <nav class="tabs"><a href="#list" data-v="list">一覧</a><a href="#staff" data-v="staff">運営者別</a><a href="#proxy" data-v="proxy">代行募集</a><a href="#draw" data-v="draw">抽選</a></nav>
   <section class="view" id="v-list"></section>
   <section class="view" id="v-staff"></section>
+  <section class="view" id="v-proxy"></section>
   <section class="view" id="v-draw"></section>
 </div>
 <div class="go" id="go"><button id="all" disabled>抽選する</button></div>
@@ -133,7 +143,12 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     var dx = /DX/.test(r.type), rem = /Re:?MAS/i.test(r.type);
     return '<img class="mk" alt="' + (dx ? 'でらっくす' : 'スタンダード') + '" src="marks/' + (dx ? 'music_dx' : 'music_standard') + '.webp">' + (rem ? '<span class="rem">Re:MASTER</span>' : '');
   }
-  function who(r){ return '推薦 ' + esc(r.by) + (r.player && r.player !== r.by ? '・<span class="dai">代行 ' + esc(r.player) + '</span>' : ''); }
+  // プレイ列が「代行希望」なら代行する人をまだ募集中
+  var WANT = '代行希望';
+  function who(r){
+    if (r.player === WANT) return '推薦 ' + esc(r.by) + '・<span class="want">代行希望（募集中）</span>';
+    return '推薦 ' + esc(r.by) + (r.player && r.player !== r.by ? '・<span class="dai">代行 ' + esc(r.player) + '</span>' : '');
+  }
 
   /* ---- 一覧 ---- */
   function renderList(){
@@ -151,7 +166,29 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       return '<div class="tier" style="--c:' + t.c + '"><div class="th">' + lv(t) + '<span class="n">' + ts.length + '曲</span></div>' + (body || '<div class="it"><div></div><div class="meta">まだありません</div></div>') + '</div>';
     }).join('');
   }
+  /* ---- 代行募集 ---- */
+  function proxyRow(r, right){
+    return '<div class="it">' + img(r.name, true) + '<div><div class="t">' + esc(r.name) + '</div><div class="tp">' + lv(r.t, r.k) + mark(r) + '</div><div class="meta">' + (r.player === WANT ? '推薦 ' + esc(r.by) : who(r)) + '</div></div><div class="v">' + right + '</div></div>';
+  }
+  function renderProxy(){
+    var want = rows.filter(function(r){ return r.player === WANT && !r.score; });
+    var got = rows.filter(function(r){ return r.player && r.player !== WANT && r.player !== r.by; });
+    var box = function(title, c, rs, right, none){
+      return '<div class="tier" style="--c:' + c + '"><div class="th"><b>' + title + '</b><span class="n">' + rs.length + '曲</span></div>' +
+        (rs.length ? rs.map(function(r){ return proxyRow(r, right(r)); }).join('') : '<div class="it"><div></div><div class="meta">' + none + '</div></div>') + '</div>';
+    };
+    document.getElementById('v-proxy').innerHTML =
+      '<div class="how">代行してくれる人は、スプレッドシートの<b>「プレイ」</b>の列で<b>「代行希望」</b>を<b>自分の名前</b>に変えると登録できます。</div>' +
+      box('代行募集中', '#f08a24', want, function(){ return '<i class="wt">募集中</i>'; }, '募集中の曲はありません') +
+      box('代行が決まった曲', '#7c3aed', got, function(r){ return r.score ? '<b>' + esc(r.score) + '</b>' : '<i>スコアなし</i>'; }, 'まだありません');
+  }
   /* ---- 運営別 ---- */
+  function state(r){
+    if (r.every(function(x){ return x.score; })) return '<span class="ok">✓ 済</span>';
+    if (r.some(function(x){ return !x.score && x.player === WANT; })) return '<span class="wt">代行募集</span>';
+    var d = r.filter(function(x){ return !x.score && x.player && x.player !== x.by; })[0];
+    return d ? '<span class="dz">代行 ' + esc(d.player) + '</span>' : '<span class="no">未</span>';
+  }
   function renderStaff(){
     document.getElementById('v-staff').innerHTML = STAFF.map(function(name){
       var mine = rows.filter(function(r){ return r.by === name; });
@@ -160,7 +197,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       for (var k = 130; k <= 148; k++){
         var t = tierOf(k), r = mine.filter(function(x){ return x.k10 === k; });
         list += '<div class="sr' + (r.length ? '' : ' blank') + '">' + lv(t, (k / 10).toFixed(1)) + '<span class="s">' + (r.length ? r.map(function(x){ return mark(x) + esc(x.name); }).join('／') : '―') + '</span>' +
-          (r.length ? (r.every(function(x){ return x.score; }) ? '<span class="ok">✓ 済</span>' : '<span class="no">未</span>') : '<span></span>') + '</div>';
+          (r.length ? state(r) : '<span></span>') + '</div>';
       }
       return '<div class="st"><h2>' + esc(name) + '</h2><div class="cnt">推薦 ' + mine.length + '・プレイ済み ' + done + '</div>' + (mine.length ? list : '<div class="meta">まだ推薦がありません</div>') + '</div>';
     }).join('');
@@ -203,8 +240,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 
   /* ---- 切り替え ---- */
   function route(){
-    var v = (location.hash || '').slice(1); if (['list', 'staff', 'draw'].indexOf(v) < 0) v = 'list';
-    ['list', 'staff', 'draw'].forEach(function(x){ document.getElementById('v-' + x).classList.toggle('on', x === v); });
+    var v = (location.hash || '').slice(1); if (['list', 'staff', 'proxy', 'draw'].indexOf(v) < 0) v = 'list';
+    ['list', 'staff', 'proxy', 'draw'].forEach(function(x){ document.getElementById('v-' + x).classList.toggle('on', x === v); });
     Array.prototype.forEach.call(document.querySelectorAll('.tabs a'), function(a){ a.classList.toggle('on', a.dataset.v === v); });
     document.getElementById('go').classList.toggle('on', v === 'draw');
     document.getElementById('wrap').classList.toggle('pad', v === 'draw');
@@ -226,10 +263,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     rows.sort(function(a, b){ return a.k10 - b.k10 || rank(a) - rank(b) || a.i - b.i; });
     var done = rows.filter(function(r){ return r.score; }).length;
     document.getElementById('status').textContent = '推薦 ' + rows.length + '曲・スコア記録 ' + done + '曲';
-    renderList(); renderStaff(); renderDraw();
+    renderList(); renderStaff(); renderProxy(); renderDraw();
   }).catch(function(){
     document.getElementById('status').textContent = 'スプレッドシートを読み込めませんでした';
-    rows = []; renderList(); renderStaff(); renderDraw();
+    rows = []; renderList(); renderStaff(); renderProxy(); renderDraw();
   });
   route(); renderDraw();
 })();
