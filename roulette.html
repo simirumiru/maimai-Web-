@@ -219,7 +219,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       var k10 = Math.round(parseFloat(d[K]) * 10);
       return {k10: k10, t: tierOf(k10), k: (k10 / 10).toFixed(1), name: (d[N] || '').trim(), type: d[T] || '', by: (d[B] || '').trim(), player: (d[P] || '').trim(), score: (d[S] || '').trim()};
     }).filter(function(r){ return r.name && r.t; });
-    rows.sort(function(a, b){ return a.k10 - b.k10; });
+    // 同じ定数の中は推薦者の順（るみる→ちはや→よっしー→つかさ…）にそろえる
+    var rank = function(r){ var i = STAFF.indexOf(r.by); return i < 0 ? STAFF.length : i; };
+    rows.forEach(function(r, i){ r.i = i; });
+    rows.sort(function(a, b){ return a.k10 - b.k10 || rank(a) - rank(b) || a.i - b.i; });
     var done = rows.filter(function(r){ return r.score; }).length;
     document.getElementById('status').textContent = '推薦 ' + rows.length + '曲・スコア記録 ' + done + '曲';
     renderList(); renderStaff(); renderDraw();
