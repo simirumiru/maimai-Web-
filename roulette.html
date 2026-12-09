@@ -2,52 +2,52 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>運営からの挑戦状 ルーレット</title>
+<title>運営からの挑戦状</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Orbitron:wght@700;800&display=swap">
 <style>
-:root{--bg:#16131f;--card:#211d2e;--ink:#f4f1fb;--mute:#a9a3bb;--line:#342e47;--t13:#16a34a;--t13p:#c98a00;--t14:#dc2626;--t14p:#7c3aed}
+/* maiツールと同じ配色・文字 */
+:root{--bg:#f3f8fb;--panel:#fff;--border:#dce8ef;--text:#17252f;--dim:#5a6c78;--faint:#8fa0ab;--accent:#0a84b8;
+  --shadow:0 1px 2px rgba(16,42,62,.06),0 2px 8px rgba(16,42,62,.05)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
-.wrap{max-width:1100px;margin:0 auto;padding:18px 14px 40px}
-h1{margin:0 0 4px;font-size:clamp(24px,5vw,34px);line-height:1.2}
-.st{color:var(--mute);font-size:13px;margin:0 0 14px}
-.st button{background:none;border:0;color:#c4b5fd;font:inherit;text-decoration:underline;cursor:pointer;padding:4px}
-.all{display:block;width:100%;max-width:420px;margin:0 auto 16px;padding:16px;border:0;border-radius:14px;background:#5b21b6;color:#fff;font-family:inherit;font-size:20px;font-weight:800;cursor:pointer}
-.all:disabled,.one:disabled{opacity:.5;cursor:default}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-@media(max-width:820px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
-.card{background:var(--card);border:2px solid var(--c);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-.hd{background:var(--c);color:#fff;font-weight:800;font-size:22px;padding:6px 12px;display:flex;align-items:baseline;gap:8px}
-.hd small{font-size:12px;font-weight:500;opacity:.9}
-.bd{padding:10px;display:flex;flex-direction:column;gap:4px;flex:1}
-.jk{width:100%;aspect-ratio:1;border-radius:10px;background:var(--line);object-fit:cover;display:block}
-.nm{font-weight:800;line-height:1.3;min-height:2.6em;overflow-wrap:anywhere;margin-top:4px}
-.sub{color:var(--mute);font-size:13px}
-.sc{margin-top:auto;padding-top:6px;border-top:1px solid var(--line)}
-.sc span{display:block;color:var(--mute);font-size:12px}
-.sc b{font-size:clamp(20px,3vw,28px);font-variant-numeric:tabular-nums}
-.one{margin:0 10px 10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit;cursor:pointer}
-.spin .nm,.spin .jk{opacity:.75}
-.hit{animation:hit .4s ease-out}
-@keyframes hit{0%{transform:scale(.93)}60%{transform:scale(1.04)}100%{transform:none}}
-@media (prefers-reduced-motion:reduce){.hit{animation:none}}
-@media(max-width:430px){.nm{font-size:14px}.bd{padding:8px}.hd{font-size:19px}}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:15px/1.6 'Noto Sans JP',system-ui,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:18px 14px calc(96px + env(safe-area-inset-bottom))}
+h1{margin:0 0 2px;font-size:20px;font-weight:900}
+.sub{margin:0 0 14px;color:var(--dim);font-size:13px}
+.card{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:12px;margin-bottom:10px;cursor:pointer}
+.jk{width:84px;height:84px;border-radius:10px;object-fit:cover;background:#e2eef5;display:block}
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lv{display:inline-block;min-width:44px;text-align:center;padding:1px 8px;border-radius:6px;font-family:'Orbitron',sans-serif;font-weight:800;font-size:13px;color:#fff;background:var(--c)}
+.lv.dk{color:#0f3b4a}
+.k{font-family:'Orbitron',sans-serif;font-weight:700;font-size:13px;color:var(--dim)}
+.nm{font-weight:700;font-size:16px;line-height:1.35;margin-top:4px;overflow-wrap:anywhere}
+.meta{font-size:12px;color:var(--dim)}
+.sc{font-family:'Orbitron',sans-serif;font-weight:800;font-size:20px;margin-top:2px;font-variant-numeric:tabular-nums}
+.sc.none{font-family:inherit;font-size:13px;font-weight:700;color:var(--faint)}
+.spin .jk,.spin .nm{opacity:.45}
+.empty{cursor:default}.empty .nm{color:var(--faint)}
+.go{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(243,248,251,.94);border-top:1px solid var(--border)}
+.go button{display:block;width:100%;max-width:692px;margin:0 auto;height:52px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.go button:disabled{opacity:.5;cursor:default}
+@media(max-width:380px){.card{grid-template-columns:70px minmax(0,1fr);gap:10px}.jk{width:70px;height:70px}.nm{font-size:15px}.sc{font-size:18px}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>運営からの挑戦状</h1>
-  <p class="st"><span id="status">読み込み中…</span> <button id="reload">読み込み直す</button></p>
-  <button class="all" id="all" disabled>4つまとめて回す</button>
-  <div class="grid" id="grid"></div>
+  <p class="sub" id="status">読み込み中…</p>
+  <div id="list"></div>
 </div>
+<div class="go"><button id="all" disabled>抽選する</button></div>
 <script>
 (function(){
   var SHEET_ID = '1Hg2bsBVv1HGvBHU-VzgHSYjKMBEBTQ5-yTeVrnpkrp4';
   var URL = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent('一覧');
-  var TIERS = [{id:'13', rg:'13.0〜13.5', c:'var(--t13)'}, {id:'13+', rg:'13.6〜13.9', c:'var(--t13p)'},
-               {id:'14', rg:'14.0〜14.5', c:'var(--t14)'}, {id:'14+', rg:'14.6〜14.8', c:'var(--t14p)'}];
+  /* レベルの色は maiツールと同じ */
+  var TIERS = [{id:'13', c:'#52D6FC', dk:1}, {id:'13+', c:'#74A7FF'}, {id:'14', c:'#864FFE'}, {id:'14+', c:'#D357FE'}];
   var rows = [], busy = 0;
 
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -64,7 +64,7 @@ h1{margin:0 0 4px;font-size:clamp(24px,5vw,34px);line-height:1.2}
     if (f !== '' || row.length){ row.push(f); out.push(row); }
     return out;
   }
-  /* maiツールのジャケット（songs/）を、ファイル名の候補を順に試して出す */
+  /* maiツールのジャケット（songs/）。ファイル名の候補を順に試す */
   function jackets(name){
     var base = name.replace(/[\\\/:*?"<>|]/g, '_').replace(/[ .]+$/, '');
     var list = [], seen = {};
@@ -76,80 +76,68 @@ h1{margin:0 0 4px;font-size:clamp(24px,5vw,34px);line-height:1.2}
     });
     return list;
   }
-  function img(name){
-    var l = jackets(name);
-    return '<img class="jk" alt="" src="' + esc(l[0]) + '" data-next="' + esc(l.slice(1).join('|')) + '">';
-  }
   document.addEventListener('error', function(ev){
     var t = ev.target; if (!t || t.tagName !== 'IMG' || t.dataset.next === undefined) return;
     var rest = t.dataset.next ? t.dataset.next.split('|') : [];
     if (rest.length){ t.dataset.next = rest.slice(1).join('|'); t.src = rest[0]; } else { t.removeAttribute('src'); t.removeAttribute('data-next'); }
   }, true);
 
-  function cands(tier){ return rows.filter(function(r){ return r.tier === tier && r.score; }); }
-  function body(r, spinning){
-    if (!r) return '<div class="bd"><div class="jk"></div><div class="nm"></div></div>';
-    var proxy = r.player && r.player !== r.by;
-    return '<div class="bd' + (spinning ? ' spin' : '') + '">' + img(r.name) +
-      '<div class="nm">' + esc(r.name) + '</div><div class="sub">' + esc(r.k) + '・' + esc(r.type) + '</div>' +
-      (spinning ? '' : '<div class="sub">推薦 ' + esc(r.by) + (proxy ? '（代行 ' + esc(r.player) + '）' : '') + '</div>' +
-      '<div class="sc"><span>運営スコア</span><b>' + esc(r.score) + '</b></div>') + '</div>';
+  function cands(tier){ return rows.filter(function(r){ return r.tier === tier; }); }
+  function lv(t){ return '<span class="lv' + (t.dk ? ' dk' : '') + '" style="--c:' + t.c + '">' + t.id + '</span>'; }
+  function inner(t, r, spinning){
+    if (!r) return '<div class="jk"></div><div><div class="top">' + lv(t) + '</div><div class="nm" style="color:var(--faint)">タップで抽選</div></div>';
+    var l = jackets(r.name), proxy = r.player && r.player !== r.by;
+    return '<img class="jk" alt="" src="' + esc(l[0]) + '" data-next="' + esc(l.slice(1).join('|')) + '">' +
+      '<div><div class="top">' + lv(t) + '<span class="k">' + esc(r.k) + '</span><span class="meta">' + esc(r.type) + '</span></div>' +
+      '<div class="nm">' + esc(r.name) + '</div>' +
+      (spinning ? '' : '<div class="meta">推薦 ' + esc(r.by) + (proxy ? '（代行 ' + esc(r.player) + '）' : '') + '</div>' +
+        (r.score ? '<div class="sc">' + esc(r.score) + '</div>' : '<div class="sc none">スコアなし</div>')) + '</div>';
   }
   function draw(){
-    document.getElementById('grid').innerHTML = TIERS.map(function(t, i){
+    document.getElementById('list').innerHTML = TIERS.map(function(t, i){
       var n = cands(t.id).length;
-      return '<div class="card" style="--c:' + t.c + '"><div class="hd">' + t.id + ' <small>' + t.rg + '・' + n + '曲</small></div>' +
-        '<div id="b' + i + '">' + (n ? body(null) : '<div class="bd"><div class="sub">スコアが入った曲がまだありません</div></div>') + '</div>' +
-        '<button class="one" data-i="' + i + '"' + (n ? '' : ' disabled') + '>回す</button></div>';
+      return '<div class="card' + (n ? '' : ' empty') + '" id="c' + i + '" data-i="' + i + '">' +
+        (n ? inner(t, null) : '<div class="jk"></div><div><div class="top">' + lv(t) + '</div><div class="nm">曲がありません</div></div>') + '</div>';
     }).join('');
-    document.getElementById('all').disabled = !rows.some(function(r){ return r.score; });
+    document.getElementById('all').disabled = !rows.length;
   }
   function rnd(n){ if (window.crypto && crypto.getRandomValues){ var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; } return Math.floor(Math.random() * n); }
-  function setBusy(d){
-    busy += d;
-    document.getElementById('all').disabled = busy > 0 || !rows.some(function(r){ return r.score; });
-    Array.prototype.forEach.call(document.querySelectorAll('.one'), function(b){ b.disabled = busy > 0 || !cands(TIERS[+b.dataset.i].id).length; });
-  }
+  function setBusy(d){ busy += d; document.getElementById('all').disabled = busy > 0 || !rows.length; }
   function spin(i, wait){
-    var cs = cands(TIERS[i].id); if (!cs.length) return;
-    var box = document.getElementById('b' + i), fin = cs[rnd(cs.length)], step = 0;
-    var steps = matchMedia('(prefers-reduced-motion: reduce)').matches || cs.length < 2 ? 0 : 18;
+    var t = TIERS[i], cs = cands(t.id); if (!cs.length) return;
+    var card = document.getElementById('c' + i), fin = cs[rnd(cs.length)], step = 0;
+    var steps = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || cs.length < 2 ? 0 : 20;
     setBusy(1);
     function tick(){
-      if (step < steps){ box.innerHTML = body(cs[rnd(cs.length)], true); step++; setTimeout(tick, 40 + step * step * 1.2); }
-      else { box.innerHTML = body(fin, false); box.firstChild.classList.add('hit'); setBusy(-1); }
+      if (step < steps){ card.classList.add('spin'); card.innerHTML = inner(t, cs[rnd(cs.length)], true); step++; setTimeout(tick, 35 + step * step * 1.1); }
+      else { card.classList.remove('spin'); card.innerHTML = inner(t, fin, false); setBusy(-1); }
     }
     setTimeout(tick, wait || 0);
   }
   document.addEventListener('click', function(ev){
-    var b = ev.target.closest ? ev.target.closest('.one') : null;
-    if (b && !busy){ spin(+b.dataset.i, 0); return; }
-    if (ev.target.id === 'all' && !busy){ TIERS.forEach(function(t, i){ spin(i, i * 250); }); return; }
-    if (ev.target.id === 'reload' && !busy) load();
+    if (busy) return;
+    if (ev.target.id === 'all'){ TIERS.forEach(function(t, i){ spin(i, i * 220); }); return; }
+    var c = ev.target.closest ? ev.target.closest('.card') : null;
+    if (c && !c.classList.contains('empty')) spin(+c.dataset.i, 0);
   });
 
-  function load(){
-    document.getElementById('status').textContent = '読み込み中…';
-    fetch(URL + '&t=' + Date.now(), {cache: 'no-store'}).then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); }).then(function(t){
-      var data = parseCSV(t), head = data.shift() || [];
-      var col = function(n){ return head.indexOf(n); };
-      var K = col('定数'), N = col('曲名'), T = col('譜面'), B = col('推薦'), P = col('プレイ'), S = col('達成率');
-      if (N < 0 || K < 0) throw new Error('head');
-      rows = data.map(function(d){
-        var k = parseFloat(d[K]);
-        var tier = isNaN(k) ? '' : k < 13.55 ? '13' : k < 13.95 ? '13+' : k < 14.55 ? '14' : '14+';
-        return {tier: tier, k: d[K] || '', name: (d[N] || '').trim(), type: d[T] || '', by: d[B] || '', player: (d[P] || '').trim(), score: (d[S] || '').trim()};
-      }).filter(function(r){ return r.name; });
-      var scored = rows.filter(function(r){ return r.score; }).length;
-      document.getElementById('status').textContent = rows.length + '曲を読み込みました（スコアあり ' + scored + '曲）';
-      draw();
-      rows.forEach(function(r){ if (r.score){ var im = new Image(); im.src = jackets(r.name)[0]; } });
-    }).catch(function(){
-      document.getElementById('status').textContent = 'スプレッドシートを読み込めませんでした。';
-      rows = []; draw();
-    });
-  }
-  draw(); load();
+  fetch(URL + '&t=' + Date.now(), {cache: 'no-store'}).then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); }).then(function(t){
+    var data = parseCSV(t), head = data.shift() || [];
+    var col = function(n){ return head.indexOf(n); };
+    var K = col('定数'), N = col('曲名'), T = col('譜面'), B = col('推薦'), P = col('プレイ'), S = col('達成率');
+    if (N < 0 || K < 0) throw new Error('head');
+    rows = data.map(function(d){
+      var k = parseFloat(d[K]);
+      var tier = isNaN(k) ? '' : k < 13.55 ? '13' : k < 13.95 ? '13+' : k < 14.55 ? '14' : '14+';
+      return {tier: tier, k: d[K] || '', name: (d[N] || '').trim(), type: d[T] || '', by: d[B] || '', player: (d[P] || '').trim(), score: (d[S] || '').trim()};
+    }).filter(function(r){ return r.name && r.tier; });
+    document.getElementById('status').textContent = '13・13+・14・14+ から1曲ずつ選びます（全' + rows.length + '曲）';
+    draw();
+  }).catch(function(){
+    document.getElementById('status').textContent = 'スプレッドシートを読み込めませんでした';
+    rows = []; draw();
+  });
+  draw();
 })();
 </script>
 </body>
