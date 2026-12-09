@@ -56,6 +56,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .it .v b{font-family:'Orbitron',sans-serif;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
 .it .v i{font-style:normal;font-size:12px;color:var(--faint);font-weight:700}
 .dai{color:#7c3aed;font-weight:700}
+/* 譜面の種類はゲームと同じマーク（maiツールの marks/） */
+.mk{height:16px;width:auto;vertical-align:-3px;margin-right:4px}
+.rem{display:inline-block;font-size:11px;font-weight:700;color:#8a63e6;margin-right:4px}
+.sr .mk{height:13px;vertical-align:-2px}
 /* 運営別 */
 .st{background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);margin-bottom:12px;padding:12px}
 .st h2{margin:0;font-size:17px}
@@ -73,7 +77,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 <div class="wrap" id="wrap">
   <h1>運営からの挑戦状</h1>
   <p class="sub" id="status">読み込み中…</p>
-  <nav class="tabs"><a href="#list" data-v="list">一覧</a><a href="#staff" data-v="staff">運営別</a><a href="#draw" data-v="draw">抽選</a></nav>
+  <nav class="tabs"><a href="#list" data-v="list">一覧</a><a href="#staff" data-v="staff">運営者別</a><a href="#draw" data-v="draw">抽選</a></nav>
   <section class="view" id="v-list"></section>
   <section class="view" id="v-staff"></section>
   <section class="view" id="v-draw"></section>
@@ -124,6 +128,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 
   function tierOf(k10){ for (var i = 0; i < TIERS.length; i++) if (k10 >= TIERS[i].lo && k10 <= TIERS[i].hi) return TIERS[i]; return null; }
   function lv(t, text){ return '<span class="lv' + (t.dk ? ' dk' : '') + '" style="--c:' + t.c + '">' + esc(text || t.id) + '</span>'; }
+  function mark(r){
+    var dx = /DX/.test(r.type), rem = /Re:?MAS/i.test(r.type);
+    return '<img class="mk" alt="' + (dx ? 'でらっくす' : 'スタンダード') + '" src="marks/' + (dx ? 'music_dx' : 'music_standard') + '.webp">' + (rem ? '<span class="rem">Re:MASTER</span>' : '');
+  }
   function who(r){ return '推薦 ' + esc(r.by) + (r.player && r.player !== r.by ? '・<span class="dai">代行 ' + esc(r.player) + '</span>' : ''); }
 
   /* ---- 一覧 ---- */
@@ -135,7 +143,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
         var rs = ts.filter(function(r){ return r.k10 === k; });
         if (!rs.length) return '';
         return '<div class="kg"><div class="kh">' + lv(t, (k / 10).toFixed(1)) + '</div>' + rs.map(function(r){
-          return '<div class="it">' + img(r.name, true) + '<div><div class="t">' + esc(r.name) + '</div><div class="meta">' + esc(r.type) + '・' + who(r) + '</div></div>' +
+          return '<div class="it">' + img(r.name, true) + '<div><div class="t">' + esc(r.name) + '</div><div class="meta">' + mark(r) + who(r) + '</div></div>' +
             '<div class="v">' + (r.score ? '<b>' + esc(r.score) + '</b>' : '<i>スコアなし</i>') + '</div></div>';
         }).join('') + '</div>';
       }).join('');
@@ -150,7 +158,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       var list = '';
       for (var k = 130; k <= 148; k++){
         var t = tierOf(k), r = mine.filter(function(x){ return x.k10 === k; });
-        list += '<div class="sr' + (r.length ? '' : ' blank') + '">' + lv(t, (k / 10).toFixed(1)) + '<span class="s">' + (r.length ? r.map(function(x){ return esc(x.name); }).join('／') : '―') + '</span>' +
+        list += '<div class="sr' + (r.length ? '' : ' blank') + '">' + lv(t, (k / 10).toFixed(1)) + '<span class="s">' + (r.length ? r.map(function(x){ return mark(x) + esc(x.name); }).join('／') : '―') + '</span>' +
           (r.length ? (r.every(function(x){ return x.score; }) ? '<span class="ok">✓ 済</span>' : '<span class="no">未</span>') : '<span></span>') + '</div>';
       }
       return '<div class="st"><h2>' + esc(name) + '</h2><div class="cnt">推薦 ' + mine.length + '・プレイ済み ' + done + '</div>' + (mine.length ? list : '<div class="meta">まだ推薦がありません</div>') + '</div>';
@@ -160,7 +168,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   function cands(t){ return rows.filter(function(r){ return r.t === t; }); }
   function inner(t, r, spinning){
     if (!r) return '<div class="jk"></div><div><div class="top">' + lv(t) + '</div><div class="nm" style="color:var(--faint)">タップで抽選</div></div>';
-    return img(r.name) + '<div><div class="top">' + lv(t) + '<span class="k">' + esc(r.k) + '</span><span class="meta">' + esc(r.type) + '</span></div>' +
+    return img(r.name) + '<div><div class="top">' + lv(t) + '<span class="k">' + esc(r.k) + '</span>' + mark(r) + '</div>' +
       '<div class="nm">' + esc(r.name) + '</div>' +
       (spinning ? '' : '<div class="meta">' + who(r) + '</div>' + (r.score ? '<div class="sc">' + esc(r.score) + '</div>' : '<div class="sc none">スコアなし</div>')) + '</div>';
   }
