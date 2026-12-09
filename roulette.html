@@ -26,6 +26,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .lv.dk{color:#0f3b4a}
 .k{font-family:'Orbitron',sans-serif;font-weight:700;font-size:13px;color:var(--dim)}
 .meta{font-size:12px;color:var(--dim)}
+.tp{margin-top:3px;white-space:nowrap;line-height:1}
 .view{display:none}.view.on{display:block}
 /* 抽選 */
 .card{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:12px;margin-bottom:10px;cursor:pointer}
@@ -143,7 +144,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
         var rs = ts.filter(function(r){ return r.k10 === k; });
         if (!rs.length) return '';
         return '<div class="kg"><div class="kh">' + lv(t, (k / 10).toFixed(1)) + '</div>' + rs.map(function(r){
-          return '<div class="it">' + img(r.name, true) + '<div><div class="t">' + esc(r.name) + '</div><div class="meta">' + mark(r) + who(r) + '</div></div>' +
+          return '<div class="it">' + img(r.name, true) + '<div><div class="t">' + esc(r.name) + '</div><div class="tp">' + mark(r) + '</div><div class="meta">' + who(r) + '</div></div>' +
             '<div class="v">' + (r.score ? '<b>' + esc(r.score) + '</b>' : '<i>スコアなし</i>') + '</div></div>';
         }).join('') + '</div>';
       }).join('');
