@@ -57,6 +57,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .it .v{text-align:right;white-space:nowrap}
 .it .v b{font-family:'Orbitron',sans-serif;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
 .it .v b.hi,.sc.hi{color:#e03e3e}
+/* 点数設定で引いたスコア：元のスコア（小さく）↓ 調整後 */
+.adj .raw,.adj .ar{display:block;font-size:10px;font-weight:700;color:var(--faint);line-height:1.2}
+.adj .ar{font-family:inherit}
+.sc.adj .raw,.sc.adj .ar{font-size:12px}
 /* 色の説明（タブの下） */
 .legend{font-size:12px;color:var(--dim);margin:-6px 2px 12px}
 .legend b{font-family:'Orbitron',sans-serif;font-weight:800;color:#e03e3e;margin-right:2px}
@@ -161,6 +165,22 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   var WANT = '代行希望';
   // 100.9% 以上のスコアは赤で色分け（よい悪いではなく区別のため）
   function hi(r){ return parseFloat(r.score) >= 100.9 ? ' class="hi"' : ''; }
+  // 運営陣の点数設定：13 は 100.7 超えを -0.2%、13+ は 100.8 超えを -0.15%、14 は 100.9 超えを -0.1%、14+ はそのまま
+  var ADJ = [[7000, 2000], [8000, 1500], [9000, 1000], null];  // [これを超えたら, 引く量]（どちらも 1/10000% 単位で 100% からの差）
+  function adj(r){
+    var m = /^(\d+)\.(\d{1,4})/.exec(r.score); if (!m) return null;
+    var v = (+m[1] - 100) * 10000 + +(m[2] + '0000').slice(0, 4), a = ADJ[TIERS.indexOf(r.t)];
+    if (!a || v <= a[0]) return null;
+    v -= a[1];
+    return (100 + Math.floor(v / 10000)) + '.' + ('000' + (v % 10000)).slice(-4) + '%';
+  }
+  function scoreHTML(r, big){
+    var a = adj(r), h = hi(r) ? ' hi' : '';
+    if (!a) return big ? '<div class="sc' + h + '">' + esc(r.score) + '</div>' : '<b class="' + h.trim() + '">' + esc(r.score) + '</b>';
+    return big
+      ? '<div class="sc' + h + ' adj"><span class="raw">' + esc(r.score) + '</span><span class="ar">↓</span>' + esc(a) + '</div>'
+      : '<b class="adj ' + h.trim() + '"><span class="raw">' + esc(r.score) + '</span><span class="ar">↓</span>' + esc(a) + '</b>';
+  }
   function who(r){
     if (r.player === WANT) return '推薦 ' + esc(r.by) + '・<span class="want">代行希望（募集中）</span>';
     return '推薦 ' + esc(r.by) + (r.player && r.player !== r.by ? '・<span class="dai">代行 ' + esc(r.player) + '</span>' : '');
@@ -176,7 +196,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
         if (!rs.length) return '';
         return '<div class="kg"><div class="kh">' + lv(t, (k / 10).toFixed(1)) + '</div>' + rs.map(function(r){
           return '<div class="it">' + img(r.name, true) + '<div><div class="t">' + esc(r.name) + '</div><div class="tp">' + mark(r) + '</div><div class="meta">' + who(r) + '</div></div>' +
-            '<div class="v">' + (r.score ? '<b' + hi(r) + '>' + esc(r.score) + '</b>' : '<i>スコアなし</i>') + '</div></div>';
+            '<div class="v">' + (r.score ? scoreHTML(r) : '<i>スコアなし</i>') + '</div></div>';
         }).join('') + '</div>';
       }).join('');
       return '<div class="tier" style="--c:' + t.c + '"><div class="th">' + lv(t) + '<span class="n">' + ts.length + '曲</span></div>' + (body || '<div class="it"><div></div><div class="meta">まだありません</div></div>') + '</div>';
@@ -233,7 +253,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
         return picking === key(r) ? '' : '<button class="pb main" data-act="open" data-k="' + esc(key(r)) + '">代行する</button>';
       }, '募集中の曲はありません') +
       box('代行が決まった曲', '#7c3aed', got, function(r){
-        if (r.score) return '<b' + hi(r) + '>' + esc(r.score) + '</b>';
+        if (r.score) return scoreHTML(r);
         if (busy === key(r)) return '<i>送信中…</i>';
         if (!GAS_URL) return '<i>スコアなし</i>';
         return '<i>スコアなし</i><br><button class="pb sm' + (r.sure ? ' warn' : '') + '" data-act="' + (r.sure ? 'cancel' : 'undo') + '" data-k="' + esc(key(r)) + '">' + (r.sure ? '本当に取り消す' : '取り消す') + '</button>';
@@ -265,7 +285,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (!r) return '<div class="jk"></div><div><div class="top">' + lv(t) + '</div><div class="nm" style="color:var(--faint)">タップで抽選</div></div>';
     return img(r.name) + '<div><div class="top">' + lv(t) + '<span class="k">' + esc(r.k) + '</span>' + mark(r) + '</div>' +
       '<div class="nm">' + esc(r.name) + '</div>' +
-      (spinning ? '' : '<div class="meta">' + who(r) + '</div>' + (r.score ? '<div class="sc' + (hi(r) ? ' hi' : '') + '">' + esc(r.score) + '</div>' : '<div class="sc none">スコアなし</div>')) + '</div>';
+      (spinning ? '' : '<div class="meta">' + who(r) + '</div>' + (r.score ? scoreHTML(r, true) : '<div class="sc none">スコアなし</div>')) + '</div>';
   }
   function renderDraw(){
     document.getElementById('v-draw').innerHTML = TIERS.map(function(t, i){
