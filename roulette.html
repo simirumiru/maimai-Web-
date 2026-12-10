@@ -56,7 +56,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .it .t{font-weight:700;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
 .it .v{text-align:right;white-space:nowrap}
 .it .v b{font-family:'Orbitron',sans-serif;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
-.it .v b.hi,.sc.hi{color:#0a84b8}
+.it .v b.hi,.sc.hi{color:#e03e3e}
+/* 色の説明（タブの下） */
+.legend{font-size:12px;color:var(--dim);margin:-6px 2px 12px}
+.legend b{font-family:'Orbitron',sans-serif;font-weight:800;color:#e03e3e;margin-right:2px}
 .it .v i{font-style:normal;font-size:12px;color:var(--faint);font-weight:700}
 .dai{color:#7c3aed;font-weight:700}
 .want{color:#c2560c;font-weight:700}
@@ -96,6 +99,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   <h1>運営からの挑戦状</h1>
   <p class="sub" id="status">読み込み中…</p>
   <nav class="tabs"><a href="#list" data-v="list">一覧</a><a href="#staff" data-v="staff">運営者別</a><a href="#proxy" data-v="proxy">代行募集</a><a href="#draw" data-v="draw">抽選</a></nav>
+  <p class="legend"><b>100.9%</b> 以上のスコアは赤い文字で表示しています（区別のためで、よい・悪いの意味はありません）</p>
   <section class="view" id="v-list"></section>
   <section class="view" id="v-staff"></section>
   <section class="view" id="v-proxy"></section>
@@ -155,7 +159,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   }
   // プレイ列が「代行希望」なら代行する人をまだ募集中
   var WANT = '代行希望';
-  // 100.9% 以上のスコアは青で色分け（よい悪いではなく区別のため）
+  // 100.9% 以上のスコアは赤で色分け（よい悪いではなく区別のため）
   function hi(r){ return parseFloat(r.score) >= 100.9 ? ' class="hi"' : ''; }
   function who(r){
     if (r.player === WANT) return '推薦 ' + esc(r.by) + '・<span class="want">代行希望（募集中）</span>';
