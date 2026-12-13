@@ -79,6 +79,9 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .newday input{font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text)}
 #v-log .fboxes .bh{border-bottom-color:#7c3aed}
 #v-decided .fboxes .bh{border-bottom-color:var(--ok)}
+#v-memo .fboxes .bh{border-bottom-color:var(--accent)}
+#v-memo .mrow.wide .mdate{border-left-color:var(--accent)}
+.legacy{margin-top:16px}
 .mrow.wide .mdate{flex:1;border-left-color:var(--ok)}
 .mrow.wide .mdate b{font-family:inherit;font-size:15px;font-weight:700;white-space:normal}
 .bh .mi.ttl input{font-size:16px}
@@ -140,8 +143,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   var SECS = [
     {id:'agenda',   tab:'議題',       title:'次回の予定・議題', done:1, meta:'次回の日時', ph:'議題を入力'},
     {id:'items',    tab:'備品',       title:'必要となる備品',   done:1, who:1, due:1, ph:'備品を入力', doneLabel:'用意済み'},
-    {id:'schedule', tab:'予定表', title:'当日のスケジュール', time:1, meta:'開催日', ph:'内容を入力'},
-    {id:'memo',     tab:'メモ',       title:'メモ',             ph:'メモを入力'}
+    {id:'schedule', tab:'予定表', title:'当日のスケジュール', time:1, meta:'開催日', ph:'内容を入力'}
   ];
 
   var $ = function(id){ return document.getElementById(id); };
@@ -152,15 +154,21 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   var WD = ['日', '月', '火', '水', '木', '金', '土'], FSEC = {};
   var FOLDS = {
     log:     {re:/^m_\d{8}(_\d+)?$/, tab:'議事録', back:'← 議事録の一覧へ', drop:'この日を消す', empty:'まだ日ごとの議事録はありません。上で日付を選んで作ってください。'},
-    decided: {re:/^d_[a-z0-9]+$/,     tab:'決定事項', back:'← 決定事項の一覧へ', drop:'この決定事項を消す', empty:'まだ決定事項はありません。上で題名を書いて作ってください。'}
+    decided: {re:/^d_[a-z0-9]+$/,     tab:'決定事項', back:'← 決定事項の一覧へ', drop:'この決定事項を消す', empty:'まだ決定事項はありません。上で題名を書いて作ってください。',
+              pre:'d_', label:'決定事項', ex:'運営ダービーの配点'},
+    memo:    {re:/^n_[a-z0-9]+$/,     tab:'メモ', back:'← メモの一覧へ', drop:'このメモを消す', empty:'まだメモはありません。上で題名を書いて作ってください。',
+              pre:'n_', label:'メモ', ex:'買い出しリスト'}
   };
-  var FKEYS = ['log', 'decided'];
+  var FKEYS = ['log', 'decided', 'memo'];
+  /* 前の形（1枚の欄）で書かれていた決定事項・メモ。中身があるときだけ一覧の下に出す */
+  var LEG = {decided:{id:'decided', title:'以前の決定事項', ph:'決まったことを入力', legacy:1}, memo:{id:'memo', title:'以前のメモ', ph:'メモを入力', legacy:1}};
   function foldOf(id){ for (var k in FOLDS) if (FOLDS[k].re.test(id || '')) return k; return ''; }
   function isMeet(id){ return !!foldOf(id); }
   function meetDate(id){ var m = /^m_(\d{4})(\d{2})(\d{2})/.exec(id); var d = new Date(+m[1], +m[2] - 1, +m[3]); return m[1] + '/' + m[2] + '/' + m[3] + '（' + WD[d.getDay()] + '）'; }
   function foldTitle(id){ if (foldOf(id) === 'log') return meetDate(id); var m = items['meta_' + id]; return (m && m.text) || '（題名なし）'; }
   function secOf(id){
     for (var i = 0; i < SECS.length; i++) if (SECS[i].id === id) return SECS[i];
+    if (LEG[id]) return LEG[id];
     var f = foldOf(id);
     if (f) return FSEC[id] || (FSEC[id] = {id:id, fold:f, title:f === 'log' ? meetDate(id) + 'の議事録' : '', who:1, due:1, ph:'内容を入力', meeting:1});
     return null;
@@ -182,7 +190,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   /* ---------- 画面の骨組み ---------- */
   var main = $('main');
   function boxHTML(s){
-    var dec = s.fold === 'decided';
+    var dec = !!s.fold && s.fold !== 'log';
     return '<div class="box" data-box="' + s.id + '"><div class="bh">' + (dec ? '' : '<h2>' + esc(s.title) + '</h2>') +
       (s.meta ? '<label class="mi">' + esc(s.meta) + '<input data-meta="' + s.id + '" placeholder="未定"></label>' : '') +
       (s.fold === 'log' ? '<label class="mi">概要<input data-meta="' + s.id + '" placeholder="この日の概要（なくてもOK）" maxlength="200"></label>' : '') +
@@ -194,9 +202,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   var TABS = ['log', 'agenda', 'items', 'schedule', 'decided', 'memo'];
   function foldView(k){
     var f = FOLDS[k], mk = k === 'log' ? '<input type="date" id="new-log"><button class="pb main" data-new="log">この日の議事録を作る</button>'
-                                       : '<input type="text" id="new-decided" placeholder="題名（例：運営ダービーの配点）" maxlength="200"><button class="pb main" data-new="decided">作る</button>';
+                                       : '<input type="text" id="new-' + k + '" placeholder="題名（例：' + f.ex + '）" maxlength="200"><button class="pb main" data-new="' + k + '">作る</button>';
     return '<section class="view" id="v-' + k + '"><div class="newday">' + mk + '</div>' +
       '<div class="flist" id="flist-' + k + '"></div><div class="empty" id="fnone-' + k + '">' + f.empty + '</div>' +
+      (LEG[k] ? '<div class="legacy" id="legacy-' + k + '" style="display:none">' + boxHTML(LEG[k]) + '</div>' : '') +
       '<div id="fopen-' + k + '" style="display:none"><button class="back" data-back="' + k + '">' + f.back + '</button><div class="fboxes" id="fboxes-' + k + '"></div></div></section>';
   }
   main.innerHTML = '<nav class="tabs">' + TABS.map(function(id){ var t = FOLDS[id] ? FOLDS[id].tab : secOf(id).tab; return '<a href="#' + id + '" data-v="' + id + '">' + esc(t) + '</a>'; }).join('') + '</nav>' +
@@ -373,6 +382,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (!list.length && loaded){ if (!em){ em = document.createElement('div'); em.className = 'empty'; em.textContent = 'まだ何も書かれていません。'; box.parentNode.insertBefore(em, box); } }
     else if (em) em.parentNode.removeChild(em);
     summary(sec, list);
+    if (LEG[sec]){ var lg = $('legacy-' + sec); if (lg) lg.style.display = list.some(function(x){ return x.text; }) && !openId(sec) ? '' : 'none'; }
     if (isMeet(sec)){ var dr = box.parentNode.parentNode.querySelector('[data-dropmeet]'); if (dr) dr.style.display = list.length ? 'none' : ''; }
   }
   function summary(sec, list){
@@ -431,9 +441,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       if (ok) $('fnone-' + k).style.display = 'none';
       Array.prototype.forEach.call($('fboxes-' + k).children, function(el){ el.style.display = el.getAttribute('data-meet') === id ? '' : 'none'; });
       if (ok) Array.prototype.forEach.call(ok.querySelectorAll('.tx'), autosize);
+      if (loaded && LEG[k] && $('legacy-' + k)) render(k);
     });
   }
-  function renderAll(){ SECS.forEach(function(s){ render(s.id); }); renderFolds(); }
+  function renderAll(){ SECS.forEach(function(s){ render(s.id); }); for (var k in LEG) render(k); renderFolds(); }
   function metaFill(){
     Array.prototype.forEach.call(main.querySelectorAll('[data-meta]'), function(inp){
       var m = items['meta_' + inp.getAttribute('data-meta')];
@@ -567,16 +578,18 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 
   /* 新しく作る：議事録は日付（同じ日がもうあれば開くだけ）、決定事項は題名 */
   $('new-log').value = today();
-  $('new-decided').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); newFold('decided'); } });
+  ['decided', 'memo'].forEach(function(k){
+    $('new-' + k).addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); newFold(k); } });
+  });
   function newFold(k){
     var id, title = '';
     if (k === 'log'){
       var v = $('new-log').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
       id = 'm_' + v.replace(/-/g, '');
     } else {
-      title = $('new-decided').value.trim(); if (!title){ $('new-decided').focus(); return; }
-      id = 'd_' + Date.now().toString(36);
-      $('new-decided').value = '';
+      title = $('new-' + k).value.trim(); if (!title){ $('new-' + k).focus(); return; }
+      id = FOLDS[k].pre + Date.now().toString(36);
+      $('new-' + k).value = '';
     }
     var isNew = foldIds(k).indexOf(id) < 0;
     if (isNew){
@@ -589,7 +602,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   }
   /* 文字でコピー（LINE などに貼る用） */
   function copyText(sec, btn){
-    var s = secOf(sec), lines = [s.fold === 'decided' ? '決定事項：' + foldTitle(sec) : s.title];
+    var s = secOf(sec), lines = [s.fold && s.fold !== 'log' ? FOLDS[s.fold].label + '：' + foldTitle(sec) : s.title];
     var m = items['meta_' + sec];
     if (s.fold === 'log' && m && m.text) lines.push('概要：' + m.text);
     else if (s.meta && m && m.text) lines.push(s.meta + '：' + m.text);
