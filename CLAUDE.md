@@ -136,7 +136,7 @@ maimai でらっくすの実績プレート表・未達成楽曲一覧・定数�
 
 ## 交流会の議事録（minutes.html）
 
-- 運営の議事録をみんなで書くページ。タブは「議題」「備品」「予定表」「決定事項」「メモ」。書いた内容は Firestore に1行ずつ保存し、開いている全員の画面にすぐ出る（リアルタイム）。見た目は maiツール・roulette.html に合わせる。
+- 運営の議事録をみんなで書くページ。タブは「議事録」（日ごと。sec は `m_YYYYMMDD`、会議の名前は `meta_m_YYYYMMDD`、新しい日が上）「議題」「備品」「予定表」「決定事項」「メモ」。行の「⋯」で出る道具に「完了」（書き終えて閉じる）・「↑ 上へ」「↓ 下へ」など。書いた内容は Firestore に1行ずつ保存し、開いている全員の画面にすぐ出る（リアルタイム）。見た目は maiツール・roulette.html に合わせる。
 - 合言葉なし。`https://maiplate.vercel.app/minutes.html` を開けば誰でも読み書きできる（ユーザーの指示）。保存先は `meetup_minutes/IYZxf1lWB9gwmrUU5Z3N4m3D/items`（名前は固定。Firestore のルールが20文字以上の名前を求めるため）。
 - Firestore のルールに `match /meetup_minutes/{key}/items/{id}` を足してある（ユーザーが公開。使える欄は sec・ord・lv・text・done・time・who・due・imp・by・at、文は2000文字まで）。欄を増やすときはルールも直してもらう。
 - 書く人の名前は roulette.html と同じ保存キー `mmplate_meetup_me_v1`。

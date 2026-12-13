@@ -71,9 +71,13 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .tb:disabled{opacity:.4;cursor:default}
 .tb.on{background:var(--imp);border-color:var(--imp);color:#fff}
 .tb.del{color:#e0464b}
+.tb.fin{background:var(--accent);border-color:var(--accent);color:#fff;padding:4px 14px}
 .tf{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
 .tf input{font:inherit;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:3px 6px;background:var(--panel);color:var(--text);width:110px}
 .tf input[type=date]{width:140px}
+.newday{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.newday input{font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text)}
+#meetings .bh{border-bottom-color:#7c3aed}
 .add{display:block;width:100%;margin-top:6px;font:inherit;font-size:13px;font-weight:700;color:var(--dim);background:transparent;border:1px dashed #c3d1da;border-radius:10px;padding:7px;cursor:pointer}
 .empty{color:var(--faint);font-size:13px;padding:10px 6px}
 .acts{display:flex;gap:6px;justify-content:flex-end;margin:-4px 0 10px}
@@ -133,7 +137,15 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 
   var $ = function(id){ return document.getElementById(id); };
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-  function secOf(id){ for (var i = 0; i < SECS.length; i++) if (SECS[i].id === id) return SECS[i]; return null; }
+  /* 日ごとの議事録：sec は m_YYYYMMDD（同じ日に2つ目なら m_YYYYMMDD_2）。会議の名前は meta_m_… に入る */
+  var MEET = {}, WD = ['日', '月', '火', '水', '木', '金', '土'];
+  function isMeet(id){ return /^m_\d{8}(_\d+)?$/.test(id || ''); }
+  function meetDate(id){ var m = /^m_(\d{4})(\d{2})(\d{2})/.exec(id); var d = new Date(+m[1], +m[2] - 1, +m[3]); return (+m[2]) + '/' + (+m[3]) + '（' + WD[d.getDay()] + '）'; }
+  function secOf(id){
+    for (var i = 0; i < SECS.length; i++) if (SECS[i].id === id) return SECS[i];
+    if (isMeet(id)) return MEET[id] || (MEET[id] = {id:id, title:meetDate(id) + 'の議事録', who:1, due:1, ph:'内容を入力', meeting:1});
+    return null;
+  }
 
   /* 合言葉なし：このページを開けば誰でも同じ議事録を見て書ける（Firestore のルールが20文字以上の名前を求めるので固定の名前を使う） */
   var key = 'IYZxf1lWB9gwmrUU5Z3N4m3D';
@@ -157,23 +169,24 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 
   /* ---------- 画面の骨組み ---------- */
   var main = $('main');
-  main.innerHTML = '<nav class="tabs">' + SECS.map(function(s){ return '<a href="#' + s.id + '" data-v="' + s.id + '">' + esc(s.tab) + '</a>'; }).join('') + '</nav>' +
-    SECS.map(function(s){
-      return '<section class="view" id="v-' + s.id + '"><div class="box"><div class="bh"><h2>' + esc(s.title) + '</h2>' +
-        (s.meta ? '<label class="mi">' + esc(s.meta) + '<input data-meta="' + s.id + '" placeholder="未定"></label>' : '') + '</div>' +
-        '<div class="sum" id="sum-' + s.id + '"></div><div class="list" id="list-' + s.id + '"></div>' +
-        '<button class="add" data-add="' + s.id + '">＋ 行を足す</button></div>' +
-        '<div class="acts"><button class="tb" data-copy="' + s.id + '">文字でコピー</button></div></section>';
-    }).join('') +
-    '<div class="how"><b>使い方</b>：文字を押すとその場で書けます。書いた内容はすぐに保存され、開いている全員の画面に出ます。' +
-    '<br>行の右の「⋯」で、字下げ（→ ←）・並べ替え（↑ ↓）・<b style="color:var(--imp)">要確認</b>・削除ができます。' +
-    '<br>パソコンでは Enter で次の行、Tab で字下げ、Shift+Tab で戻す、空の行で Backspace を押すと削除。' +
-    '<br>このページを開ける人は誰でも書き込めるので、アドレスは運営の外には教えないでください。</div>';
+  function boxHTML(s){
+    return '<div class="box" data-box="' + s.id + '"><div class="bh"><h2>' + esc(s.title) + '</h2>' +
+      (s.meta ? '<label class="mi">' + esc(s.meta) + '<input data-meta="' + s.id + '" placeholder="未定"></label>' : '') +
+      (s.meeting ? '<label class="mi"><input data-meta="' + s.id + '" placeholder="会議の名前（なくてもOK）" maxlength="100"></label>' : '') + '</div>' +
+      '<div class="sum" id="sum-' + s.id + '"></div><div class="list" id="list-' + s.id + '"></div>' +
+      '<button class="add" data-add="' + s.id + '">＋ 行を足す</button></div>' +
+      '<div class="acts">' + (s.meeting ? '<button class="tb del" data-dropmeet="' + s.id + '">この日を消す</button>' : '') + '<button class="tb" data-copy="' + s.id + '">文字でコピー</button></div>';
+  }
+  main.innerHTML = '<nav class="tabs"><a href="#log" data-v="log">議事録</a>' + SECS.map(function(s){ return '<a href="#' + s.id + '" data-v="' + s.id + '">' + esc(s.tab) + '</a>'; }).join('') + '</nav>' +
+    '<section class="view" id="v-log"><div class="newday"><input type="date" id="newDate"><button class="pb main" id="newDay">この日の議事録を作る</button></div>' +
+    '<div id="meetings"></div><div class="empty" id="noMeet">まだ日ごとの議事録はありません。上で日付を選んで作ってください。</div></section>' +
+    SECS.map(function(s){ return '<section class="view" id="v-' + s.id + '">' + boxHTML(s) + '</section>'; }).join('');
 
-  function curView(){ var h = location.hash.slice(1); return secOf(h) ? h : 'agenda'; }
+  function curView(){ var h = location.hash.slice(1); return (h === 'log' || (secOf(h) && !isMeet(h))) ? h : 'log'; }
   function showView(){
     var v = curView();
     Array.prototype.forEach.call(main.querySelectorAll('.tabs a'), function(a){ a.classList.toggle('on', a.getAttribute('data-v') === v); });
+    $('v-log').classList.toggle('on', v === 'log');
     SECS.forEach(function(s){ $('v-' + s.id).classList.toggle('on', s.id === v); });
     select(null); sizeAll();
   }
@@ -308,7 +321,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     var ch = '';
     if (s.who){
       if (it.who) ch += '<span class="chip who" data-f="who">担当 ' + esc(it.who) + '</span>';
-      else if (lv === 0 && !it.done) ch += '<span class="chip nowho" data-f="who">担当 未定</span>';
+      else if (it.sec === 'items' && lv === 0 && !it.done) ch += '<span class="chip nowho" data-f="who">担当 未定</span>';
     }
     if (s.due && it.due) ch += '<span class="chip due' + (!it.done && it.due < today() ? ' late' : '') + '" data-f="due">' + esc(fmtDue(it.due)) + '</span>';
     var chips = el.querySelector('.chips'); if (chips.innerHTML !== ch) chips.innerHTML = ch;
@@ -335,6 +348,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (!list.length && loaded){ if (!em){ em = document.createElement('div'); em.className = 'empty'; em.textContent = 'まだ何も書かれていません。'; box.parentNode.insertBefore(em, box); } }
     else if (em) em.parentNode.removeChild(em);
     summary(sec, list);
+    if (isMeet(sec)){ var dr = box.parentNode.parentNode.querySelector('[data-dropmeet]'); if (dr) dr.style.display = list.length ? 'none' : ''; }
   }
   function summary(sec, list){
     var s = secOf(sec), el = $('sum-' + sec), h = '';
@@ -350,7 +364,26 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (imp) h += '<span class="w">要確認 <b>' + imp + '</b></span>';
     el.innerHTML = h; el.style.display = h ? '' : 'none';
   }
-  function renderAll(){ SECS.forEach(function(s){ render(s.id); }); metaFill(); }
+  function meetIds(){
+    var h = {};
+    for (var id in items){ var it = items[id]; if (isMeet(it.sec)) h[it.sec] = 1; if (id.indexOf('meta_m_') === 0) h[id.slice(5)] = 1; }
+    return Object.keys(h).sort().reverse();   // 新しい日が上
+  }
+  function renderMeetings(){
+    var ids = meetIds(), wrap = $('meetings'), want = {};
+    ids.forEach(function(id, n){
+      want[id] = 1;
+      var el = wrap.querySelector('[data-meet="' + id + '"]');
+      if (!el){ el = document.createElement('div'); el.setAttribute('data-meet', id); el.innerHTML = boxHTML(secOf(id)); }
+      if (wrap.children[n] !== el) wrap.insertBefore(el, wrap.children[n] || null);
+      render(id);
+      var drop = el.querySelector('[data-dropmeet]'); if (drop) drop.style.display = listOf(id).length ? 'none' : '';
+    });
+    Array.prototype.slice.call(wrap.children).forEach(function(el){ if (!want[el.getAttribute('data-meet')]) wrap.removeChild(el); });
+    $('noMeet').style.display = ids.length || !loaded ? 'none' : '';
+    metaFill();
+  }
+  function renderAll(){ SECS.forEach(function(s){ render(s.id); }); renderMeetings(); metaFill(); }
   function metaFill(){
     Array.prototype.forEach.call(main.querySelectorAll('[data-meta]'), function(inp){
       var m = items['meta_' + inp.getAttribute('data-meta')];
@@ -374,7 +407,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     var canUp = k >= 0 && list[k].lv === it.lv, canDown = j < list.length && list[j].lv === it.lv;
     var canIn = i > 0 && it.lv < Math.min(MAX_LV, list[i - 1].lv + 1), canOut = it.lv > 0;
     tool.style.setProperty('--lv', it.lv || 0);
-    var h = '<button class="tb" data-t="up"' + (canUp ? '' : ' disabled') + '>↑</button><button class="tb" data-t="down"' + (canDown ? '' : ' disabled') + '>↓</button>' +
+    var h = '<button class="tb fin" data-t="fin">完了</button><button class="tb" data-t="up"' + (canUp ? '' : ' disabled') + '>↑ 上へ</button><button class="tb" data-t="down"' + (canDown ? '' : ' disabled') + '>↓ 下へ</button>' +
       '<button class="tb" data-t="out"' + (canOut ? '' : ' disabled') + '>← 戻す</button><button class="tb" data-t="in"' + (canIn ? '' : ' disabled') + '>字下げ →</button>' +
       '<button class="tb' + (it.imp ? ' on' : '') + '" data-t="imp">要確認</button><button class="tb" data-t="add">＋ 下に足す</button>' +
       '<button class="tb del" data-t="del">削除</button>';
@@ -390,12 +423,13 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (el.nextSibling !== tool) el.parentNode.insertBefore(tool, el.nextSibling);
   }
   function focusRow(id, cls, atEnd){
-    setTimeout(function(){
+    var go = function(){
       var el = rowsEl[id]; if (!el) return;
       var t = el.querySelector('.' + (cls || 'tx')) || el.querySelector('.tx');
       t.focus();
       if (atEnd !== false && t.setSelectionRange){ var n = t.value.length; try { t.setSelectionRange(n, n); } catch (e) {} }
-    }, 0);
+    };
+    if (rowsEl[id]) go(); else setTimeout(go, 0);
   }
 
   /* ---------- 操作 ---------- */
@@ -404,6 +438,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (t.closest && t.closest('.tool')){
       var b = t.closest('[data-t]'); if (!b || b.disabled || !selId) return;
       var a = b.getAttribute('data-t'), id = selId;
+      if (a === 'fin'){ flush(id); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); select(null); return; }
       if (a === 'up') move(id, -1); else if (a === 'down') move(id, 1);
       else if (a === 'in') shiftLv(id, 1); else if (a === 'out') shiftLv(id, -1);
       else if (a === 'imp'){ upd(id, {imp:!items[id].imp}); render(items[id].sec); keepSel(id); }
@@ -413,12 +448,15 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     }
     var add = t.getAttribute && t.getAttribute('data-add');
     if (add){ var l = listOf(add); addAfter(add, l.length ? l[l.length - 1].id : null, 0); return; }
+    if (t.id === 'newDay'){ newMeeting(); return; }
+    var dm = t.getAttribute && t.getAttribute('data-dropmeet');
+    if (dm){ if (listOf(dm).length) return; flush('meta_' + dm); delete items['meta_' + dm]; colRef.doc('meta_' + dm).delete().catch(fail); renderMeetings(); return; }
     var cp = t.getAttribute && t.getAttribute('data-copy');
     if (cp){ copyText(cp, t); return; }
     if (!row) return;
     var id2 = row.getAttribute('data-id'), it = items[id2]; if (!it) return;
     if (t.classList.contains('ck')){ upd(id2, {done:!it.done}); render(it.sec); return; }
-    if (t.classList.contains('more')){ select(selId === id2 ? null : id2); return; }
+    if (t.classList.contains('more')){ select(id2); return; }
     if (t.classList.contains('chip')){ select(id2); var f = t.getAttribute('data-f'); setTimeout(function(){ var x = tool.querySelector('[data-f=' + f + ']'); if (x) x.focus(); }, 0); return; }
   });
   main.addEventListener('focusin', function(e){
@@ -471,10 +509,26 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (selId && !(e.target.closest && (e.target.closest('.row') || e.target.closest('.tool') || e.target.closest('.toast')))) select(null);
   });
 
+  /* 日ごとの議事録を作る（同じ日がもうあれば、その日の欄へ移るだけ） */
+  $('newDate').value = today();
+  function newMeeting(){
+    var v = $('newDate').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+    var id = 'm_' + v.replace(/-/g, '');
+    if (meetIds().indexOf(id) < 0){
+      items['meta_' + id] = {id:'meta_' + id, sec:'meta', text:'', ord:0, lv:0};
+      colRef.doc('meta_' + id).set(stamp({sec:'meta', ord:0, lv:0, text:''})).catch(fail);
+      renderMeetings();
+      if (!listOf(id).length) addAfter(id, null, 0);
+    }
+    var el = $('meetings').querySelector('[data-meet="' + id + '"]');
+    if (el) el.scrollIntoView({block:'start', behavior:'smooth'});
+  }
   /* 文字でコピー（LINE などに貼る用） */
   function copyText(sec, btn){
     var s = secOf(sec), lines = [s.title];
-    var m = items['meta_' + sec]; if (s.meta && m && m.text) lines.push(s.meta + '：' + m.text);
+    var m = items['meta_' + sec];
+    if (s.meeting && m && m.text) lines[0] += '　' + m.text;
+    else if (s.meta && m && m.text) lines.push(s.meta + '：' + m.text);
     listOf(sec).forEach(function(it){
       if (!it.text && !it.time) return;
       var pre = new Array((it.lv || 0) + 1).join('　') + (s.done ? (it.done ? '☑ ' : '☐ ') : '・');
@@ -584,7 +638,11 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     });
     var first = !loaded && !snap.metadata.fromCache;
     if (!snap.metadata.fromCache) loaded = true;
-    if (first) renderAll(); else { for (var s in touched) if (secOf(s)) render(s); if (touched.meta) metaFill(); }
+    if (first) renderAll(); else {
+      var mt = false;
+      for (var s in touched){ if (isMeet(s)) mt = true; else if (secOf(s)) render(s); }
+      if (touched.meta || mt) renderMeetings();
+    }
     if (loaded && snap.empty) showStart();
     if (!snap.empty){ var st = $('start'); if (st) st.parentNode.removeChild(st); }
     if (lastErr && lastErr !== 'permission-denied') lastErr = '';
