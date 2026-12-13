@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>交流会 議事録</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Orbitron:wght@700;800&display=swap">
+<style>
+/* maiツール・運営からの挑戦状と同じ配色（ダークモードでも明るいまま） */
+:root{color-scheme:light;--bg:#f3f8fb;--panel:#fff;--panel2:#eef5f9;--border:#dce8ef;--text:#17252f;--dim:#5a6c78;--faint:#8fa0ab;--accent:#0a84b8;
+  --imp:#c2560c;--ok:#1e9e5a;--shadow:0 1px 2px rgba(16,42,62,.06),0 2px 8px rgba(16,42,62,.05)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:15px/1.6 'Noto Sans JP',system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px calc(60px + env(safe-area-inset-bottom))}
+.hd{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}
+h1{margin:0 0 2px;font-size:20px;font-weight:900}
+.sub{margin:0 0 12px;color:var(--dim);font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
+.dot.on{background:var(--ok)}
+.sub .last{flex-basis:100%;font-size:11px;color:var(--faint);margin-top:-4px}.sub .last:empty{display:none}.dot.err{background:#e0464b}
+.me select{font:inherit;font-size:13px;font-weight:700;padding:5px 8px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text)}
+.me span{display:block;font-size:10px;color:var(--faint);text-align:right;margin-bottom:1px}
+.tabs{display:flex;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:3px;margin-bottom:12px;position:sticky;top:6px;z-index:5}
+.tabs a{flex:1;text-align:center;padding:8px 0;border-radius:9px;color:var(--dim);text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}
+.tabs a.on{background:var(--panel);color:var(--text);box-shadow:var(--shadow)}
+@media(max-width:420px){.tabs a{font-size:12.5px}}
+.view{display:none}.view.on{display:block}
+.box{background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:8px 10px 10px;margin-bottom:12px}
+.bh{display:flex;align-items:center;gap:8px;padding:2px 2px 8px;border-bottom:3px solid var(--accent);margin-bottom:4px;flex-wrap:wrap}
+.bh h2{margin:0;font-size:16px}
+.bh .mi{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);flex:1 1 200px}
+.bh .mi input{flex:1;font:inherit;font-size:14px;font-weight:700;color:var(--text);border:1px solid transparent;border-radius:8px;padding:3px 6px;background:var(--panel2)}
+.bh .mi input:focus{outline:0;border-color:var(--accent);background:var(--panel)}
+.sum{font-size:12px;color:var(--dim);margin:2px 2px 6px;display:flex;gap:10px;flex-wrap:wrap}
+.sum b{color:var(--text)}
+.sum .w{color:var(--imp)}
+/* 1行 */
+.row{position:relative;display:flex;align-items:flex-start;gap:6px;padding:3px 4px 3px calc(4px + var(--lv,0) * 20px);border-radius:8px}
+.row.sel{background:#eaf5fb}
+.row .mk{flex:none;width:18px;height:26px;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:9px;user-select:none}
+.row .ck{flex:none;width:20px;height:20px;margin:3px 0 0;border:2px solid #b9cbd6;border-radius:6px;background:var(--panel);cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:900;line-height:1}
+.row.done .ck{background:var(--ok);border-color:var(--ok)}
+.row .tm{flex:none;width:118px;font:inherit;font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;color:var(--accent);border:0;background:transparent;padding:4px 2px;border-radius:6px}
+.row.notime:not(.sel) .tm{display:none}
+.row .tm::placeholder{color:#c3d1da;font-family:'Noto Sans JP',sans-serif;font-weight:400}
+.row .tx{flex:1;font:inherit;line-height:1.55;border:0;background:transparent;resize:none;padding:2px 2px;overflow:hidden;color:var(--text);border-radius:6px;min-height:26px}
+.row .tm:focus,.row .tx:focus{outline:0;background:var(--panel)}
+.row .tx::placeholder{color:#c3d1da}
+.row.lv0 .tx{font-weight:700}
+.row.done .tx{color:var(--faint);text-decoration:line-through}
+.row.imp .tx{font-weight:900;color:var(--imp)}
+.row.imp::before{content:'';position:absolute;left:calc(var(--lv,0) * 20px);top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--imp)}
+.chips{flex:none;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:42%;padding-top:3px}
+.chip{font-size:11px;font-weight:700;border-radius:20px;padding:1px 8px;white-space:nowrap;background:var(--panel2);color:var(--dim);cursor:pointer;border:1px solid var(--border)}
+.chip.who{color:#7c3aed;background:#f3edff;border-color:#e4d8ff}
+.chip.nowho{color:var(--imp);background:#fff4ea;border-color:#ffe0c4}
+.chip.due{color:var(--accent);background:#e8f5fb;border-color:#cfe8f4}
+.chip.late{color:#fff;background:#e0464b;border-color:#e0464b}
+.row .more{flex:none;width:28px;height:26px;border:0;background:transparent;color:var(--faint);font-size:16px;cursor:pointer;border-radius:6px;padding:0;line-height:1}
+.row.sel .more{color:var(--accent)}
+@media(max-width:520px){.row{flex-wrap:wrap}.chips{order:5;max-width:none;width:100%;justify-content:flex-start;padding:0 0 2px 26px}.chips:empty{display:none}.row .tm{width:96px}}
+/* 選んだ行の道具 */
+.tool{display:none;flex-wrap:wrap;gap:5px;align-items:center;padding:6px 6px 8px calc(6px + var(--lv,0) * 20px);margin:0 0 4px;background:#eaf5fb;border-radius:0 0 10px 10px}
+.tool.on{display:flex}
+.tb{font:inherit;font-size:12px;font-weight:700;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:8px;padding:4px 9px;cursor:pointer;white-space:nowrap;line-height:1.4}
+.tb:disabled{opacity:.4;cursor:default}
+.tb.on{background:var(--imp);border-color:var(--imp);color:#fff}
+.tb.del{color:#e0464b}
+.tf{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
+.tf input{font:inherit;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:3px 6px;background:var(--panel);color:var(--text);width:110px}
+.tf input[type=date]{width:140px}
+.add{display:block;width:100%;margin-top:6px;font:inherit;font-size:13px;font-weight:700;color:var(--dim);background:transparent;border:1px dashed #c3d1da;border-radius:10px;padding:7px;cursor:pointer}
+.empty{color:var(--faint);font-size:13px;padding:10px 6px}
+.acts{display:flex;gap:6px;justify-content:flex-end;margin:-4px 0 10px}
+.how{font-size:12px;color:var(--dim);background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:12px;line-height:1.7}
+.how b{color:var(--text)}
+.pb{font:inherit;font-size:14px;font-weight:700;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:10px;padding:8px 14px;cursor:pointer}
+.pb.main{background:var(--accent);border-color:var(--accent);color:#fff}
+.notice{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;text-align:center;box-shadow:var(--shadow)}
+.notice p{margin:0 0 12px;font-size:14px}
+.notice .pb{margin:4px}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#17252f;color:#fff;font-size:13px;border-radius:12px;padding:9px 14px;display:none;align-items:center;gap:12px;z-index:20;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.toast.on{display:flex}
+.toast button{font:inherit;font-size:13px;font-weight:700;background:transparent;border:0;color:#7fd3f7;cursor:pointer;padding:0}
+.who-on{font-size:11px;color:var(--faint);text-align:right;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <div>
+      <h1>交流会 議事録</h1>
+      <p class="sub"><span class="dot" id="dot"></span><span id="status">読み込み中…</span><span class="last" id="last"></span></p>
+    </div>
+    <label class="me"><span>書く人</span><select id="me"></select></label>
+  </div>
+  <div id="main"></div>
+</div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastBtn"></button></div>
+<datalist id="staffList"></datalist>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.7.1/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.7.1/firebase-firestore-compat.min.js"></script>
+<script>
+(function(){
+  /* maiツールと同じ Firebase（公開情報）。議事録は meetup_minutes/{アドレスの合言葉}/items に1行ずつ入る */
+  var CONFIG = {
+    apiKey: "AIzaSyBMHnEhoWeUlp006QDrG7SHDLnWQwFnNWg",
+    authDomain: "maimai-plate-27ca2.firebaseapp.com",
+    projectId: "maimai-plate-27ca2",
+    storageBucket: "maimai-plate-27ca2.firebasestorage.app",
+    messagingSenderId: "34214984666",
+    appId: "1:34214984666:web:a770535da80abf8d11dee3"
+  };
+  var COL = 'meetup_minutes';
+  var STAFF = ['るみる', 'ちはや', 'よっしー', 'つかさ', 'ラクーン', 'まる', 'らと', 'こだまだ〜'];
+  var ME_KEY = 'mmplate_meetup_me_v1';   // 運営からの挑戦状と同じ（名前を一度選べば両方で使える）
+  var MAX_LV = 4;
+  /* 項目（タブ）ごとの書ける欄
+     done: チェック  who/due: 担当・期限  time: 時刻  meta: 上の1行（日時など） */
+  var SECS = [
+    {id:'agenda',   tab:'議題',       title:'次回の予定・議題', done:1, meta:'次回の日時', ph:'議題を入力'},
+    {id:'items',    tab:'備品',       title:'必要となる備品',   done:1, who:1, due:1, ph:'備品を入力', doneLabel:'用意済み'},
+    {id:'schedule', tab:'予定表', title:'当日のスケジュール', time:1, meta:'開催日', ph:'内容を入力'},
+    {id:'decided',  tab:'決定事項',   title:'決まったこと',     ph:'決まったことを入力'},
+    {id:'memo',     tab:'メモ',       title:'メモ',             ph:'メモを入力'}
+  ];
+
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function secOf(id){ for (var i = 0; i < SECS.length; i++) if (SECS[i].id === id) return SECS[i]; return null; }
+
+  /* 合言葉なし：このページを開けば誰でも同じ議事録を見て書ける（Firestore のルールが20文字以上の名前を求めるので固定の名前を使う） */
+  var key = 'IYZxf1lWB9gwmrUU5Z3N4m3D';
+  var db = null, colRef = null;
+  var items = {};          // id -> データ
+  var rowsEl = {};         // id -> 行の要素
+  var selId = null, loaded = false, lastErr = '';
+  var pending = {};        // id -> 書き込み待ちのタイマー
+
+  /* ---------- 書く人 ---------- */
+  var me = '';
+  try { me = localStorage.getItem(ME_KEY) || ''; } catch (e) {}
+  (function(){
+    var s = $('me');
+    s.innerHTML = '<option value="">選んでください</option>' + STAFF.map(function(n){ return '<option' + (n === me ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+    s.onchange = function(){ me = s.value; try { localStorage.setItem(ME_KEY, me); } catch (e) {} };
+    $('staffList').innerHTML = STAFF.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('');
+  })();
+
+  function setStatus(t, st){ $('status').textContent = t; $('dot').className = 'dot' + (st ? ' ' + st : ''); }
+
+  /* ---------- 画面の骨組み ---------- */
+  var main = $('main');
+  main.innerHTML = '<nav class="tabs">' + SECS.map(function(s){ return '<a href="#' + s.id + '" data-v="' + s.id + '">' + esc(s.tab) + '</a>'; }).join('') + '</nav>' +
+    SECS.map(function(s){
+      return '<section class="view" id="v-' + s.id + '"><div class="box"><div class="bh"><h2>' + esc(s.title) + '</h2>' +
+        (s.meta ? '<label class="mi">' + esc(s.meta) + '<input data-meta="' + s.id + '" placeholder="未定"></label>' : '') + '</div>' +
+        '<div class="sum" id="sum-' + s.id + '"></div><div class="list" id="list-' + s.id + '"></div>' +
+        '<button class="add" data-add="' + s.id + '">＋ 行を足す</button></div>' +
+        '<div class="acts"><button class="tb" data-copy="' + s.id + '">文字でコピー</button></div></section>';
+    }).join('') +
+    '<div class="how"><b>使い方</b>：文字を押すとその場で書けます。書いた内容はすぐに保存され、開いている全員の画面に出ます。' +
+    '<br>行の右の「⋯」で、字下げ（→ ←）・並べ替え（↑ ↓）・<b style="color:var(--imp)">要確認</b>・削除ができます。' +
+    '<br>パソコンでは Enter で次の行、Tab で字下げ、Shift+Tab で戻す、空の行で Backspace を押すと削除。' +
+    '<br>このページを開ける人は誰でも書き込めるので、アドレスは運営の外には教えないでください。</div>';
+
+  function curView(){ var h = location.hash.slice(1); return secOf(h) ? h : 'agenda'; }
+  function showView(){
+    var v = curView();
+    Array.prototype.forEach.call(main.querySelectorAll('.tabs a'), function(a){ a.classList.toggle('on', a.getAttribute('data-v') === v); });
+    SECS.forEach(function(s){ $('v-' + s.id).classList.toggle('on', s.id === v); });
+    select(null); sizeAll();
+  }
+  function sizeAll(){ Array.prototype.forEach.call(main.querySelectorAll('.view.on .tx'), autosize); }
+  window.addEventListener('hashchange', showView);
+  window.addEventListener('resize', function(){ clearTimeout(sizeAll._t); sizeAll._t = setTimeout(sizeAll, 150); });
+  showView();
+
+  /* 道具（選んだ行の下に1つだけ出す） */
+  var tool = document.createElement('div');
+  tool.className = 'tool';
+
+  /* ---------- 並び ---------- */
+  function listOf(sec){
+    var a = [];
+    for (var id in items) if (items[id].sec === sec) a.push(items[id]);
+    a.sort(function(x, y){ return (x.ord - y.ord) || (x.id < y.id ? -1 : 1); });
+    return a;
+  }
+  function idx(list, id){ for (var i = 0; i < list.length; i++) if (list[i].id === id) return i; return -1; }
+  function blockEnd(list, i){ var j = i + 1; while (j < list.length && list[j].lv > list[i].lv) j++; return j; }
+
+  /* ---------- 書き込み ---------- */
+  function stamp(o){ o.by = me || ''; o.at = firebase.firestore.FieldValue.serverTimestamp(); return o; }
+  function fail(e){ lastErr = (e && (e.code || e.message)) || 'error'; setStatus(lastErr === 'permission-denied' ? '書き込めません（Firebase の設定を確認してください）' : '保存できませんでした。通信を確認してください', 'err'); }
+  function upd(id, o){ if (!items[id]) return; for (var k in o) items[id][k] = o[k]; colRef.doc(id).update(stamp(o)).catch(fail); }
+  function laterText(id, o){
+    if (!items[id]) return;
+    for (var k in o) items[id][k] = o[k];
+    pending[id] = pending[id] || {};
+    for (var k2 in o) pending[id][k2] = o[k2];
+    clearTimeout(pending[id]._t);
+    pending[id]._t = setTimeout(function(){ flush(id); }, 450);
+  }
+  function flush(id){
+    var p = pending[id]; if (!p) return;
+    clearTimeout(p._t); delete pending[id];
+    var o = {}; for (var k in p) if (k !== '_t') o[k] = p[k];
+    if (items[id]) colRef.doc(id).update(stamp(o)).catch(fail);
+  }
+  function addAfter(sec, afterId, lv, focus){
+    var list = listOf(sec), i = afterId ? idx(list, afterId) : list.length - 1, ord, nlv = lv;
+    if (i < 0){ ord = list.length ? list[list.length - 1].ord + 1 : 1; }
+    else {
+      var cur = list[i], next = list[i + 1];
+      if (nlv == null) nlv = (next && next.lv > cur.lv) ? next.lv : cur.lv;
+      ord = next ? (cur.ord + next.ord) / 2 : cur.ord + 1;
+    }
+    var ref = colRef.doc(), d = {sec:sec, ord:ord, lv:nlv || 0, text:''};
+    var s = secOf(sec);
+    if (s.done) d.done = false;
+    if (s.time) d.time = '';
+    items[ref.id] = {id:ref.id, sec:sec, ord:ord, lv:d.lv, text:'', done:false, time:'', who:'', due:'', imp:false};
+    ref.set(stamp(d)).catch(fail);
+    render(sec);
+    if (focus !== false) focusRow(ref.id, 'tx');
+    return ref.id;
+  }
+  var undoData = null;
+  function remove(id){
+    var it = items[id]; if (!it) return;
+    var list = listOf(it.sec), i = idx(list, id), prev = list[i - 1];
+    undoData = {}; for (var k in it) undoData[k] = it[k];
+    flush(id);
+    delete items[id];
+    colRef.doc(id).delete().catch(fail);
+    if (selId === id) select(null);
+    render(it.sec);
+    toast('1行消しました', '元に戻す', function(){
+      var d = undoData, o = {}; if (!d) return;
+      for (var k in d) if (k !== 'id' && k !== 'at' && k !== 'by') o[k] = d[k];
+      items[d.id] = d; colRef.doc(d.id).set(stamp(o)).catch(fail); render(d.sec);
+    });
+    return prev;
+  }
+  function shiftLv(id, dir){
+    var it = items[id]; if (!it) return;
+    var list = listOf(it.sec), i = idx(list, id), j = blockEnd(list, i);
+    if (dir > 0 && (i === 0 || it.lv >= Math.min(MAX_LV, list[i - 1].lv + 1))) return;
+    if (dir < 0 && it.lv <= 0) return;
+    var b = db.batch();
+    for (var k = i; k < j; k++){
+      var nl = Math.max(0, Math.min(MAX_LV, list[k].lv + dir));
+      list[k].lv = nl; b.update(colRef.doc(list[k].id), stamp({lv:nl}));
+    }
+    b.commit().catch(fail);
+    render(it.sec); keepSel(id);
+  }
+  function move(id, dir){
+    var it = items[id]; if (!it) return;
+    var list = listOf(it.sec), i = idx(list, id), j = blockEnd(list, i), a, b2, from, to;
+    if (dir < 0){
+      var k = i - 1; while (k >= 0 && list[k].lv > it.lv) k--;
+      if (k < 0 || list[k].lv < it.lv) return;
+      a = list.slice(i, j); b2 = list.slice(k, i); from = k; to = j;
+    } else {
+      if (j >= list.length || list[j].lv !== it.lv) return;
+      var e = blockEnd(list, j);
+      a = list.slice(j, e); b2 = list.slice(i, j); from = i; to = e;
+    }
+    var ords = list.slice(from, to).map(function(x){ return x.ord; }).sort(function(x, y){ return x - y; });
+    var seq = a.concat(b2), bt = db.batch();
+    seq.forEach(function(x, n){ x.ord = ords[n]; bt.update(colRef.doc(x.id), stamp({ord:ords[n]})); });
+    bt.commit().catch(fail);
+    render(it.sec); keepSel(id);
+  }
+
+  /* ---------- 表示 ---------- */
+  var MARKS = ['●', '○', '■', '・', '・'];
+  function today(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function fmtDue(s){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? (+m[2]) + '/' + (+m[3]) + 'まで' : s; }
+  function makeRow(it){
+    var s = secOf(it.sec), el = document.createElement('div');
+    el.className = 'row'; el.setAttribute('data-id', it.id);
+    el.innerHTML = (s.done ? '<button class="ck" aria-label="' + (s.doneLabel || '済み') + '"></button>' : '<span class="mk"></span>') +
+      (s.time ? '<input class="tm" placeholder="時刻" maxlength="30">' : '') +
+      '<textarea class="tx" rows="1" maxlength="1000" placeholder="' + esc(s.ph) + '"></textarea>' +
+      '<span class="chips"></span><button class="more" aria-label="操作">⋯</button>';
+    return el;
+  }
+  function autosize(t){ t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+  function fillRow(el, it){
+    var s = secOf(it.sec), lv = it.lv || 0;
+    el.style.setProperty('--lv', lv);
+    el.className = 'row lv' + lv + (it.done ? ' done' : '') + (it.imp ? ' imp' : '') + (selId === it.id ? ' sel' : '') + (s.time && lv > 0 && !it.time ? ' notime' : '');
+    var mk = el.querySelector('.mk'); if (mk) mk.textContent = MARKS[lv] || '・';
+    var ck = el.querySelector('.ck'); if (ck) ck.textContent = it.done ? '✓' : '';
+    var tx = el.querySelector('.tx');
+    if (document.activeElement !== tx && !(pending[it.id] && 'text' in pending[it.id]) && tx.value !== (it.text || '')){ tx.value = it.text || ''; }
+    var tm = el.querySelector('.tm');
+    if (tm && document.activeElement !== tm && !(pending[it.id] && 'time' in pending[it.id])) tm.value = it.time || '';
+    var ch = '';
+    if (s.who){
+      if (it.who) ch += '<span class="chip who" data-f="who">担当 ' + esc(it.who) + '</span>';
+      else if (lv === 0 && !it.done) ch += '<span class="chip nowho" data-f="who">担当 未定</span>';
+    }
+    if (s.due && it.due) ch += '<span class="chip due' + (!it.done && it.due < today() ? ' late' : '') + '" data-f="due">' + esc(fmtDue(it.due)) + '</span>';
+    var chips = el.querySelector('.chips'); if (chips.innerHTML !== ch) chips.innerHTML = ch;
+    requestAnimationFrame(function(){ autosize(tx); });
+  }
+  function render(sec){
+    var list = listOf(sec), box = $('list-' + sec), seen = {};
+    list.forEach(function(it, n){
+      var el = rowsEl[it.id];
+      if (!el){ el = rowsEl[it.id] = makeRow(it); }
+      seen[it.id] = 1;
+      fillRow(el, it);
+      var at = box.children[n];
+      if (at !== el) box.insertBefore(el, at || null);
+    });
+    Array.prototype.slice.call(box.children).forEach(function(el){
+      var id = el.getAttribute && el.getAttribute('data-id');
+      if (el === tool) return;
+      if (!id || !seen[id]){ if (id) delete rowsEl[id]; box.removeChild(el); }
+    });
+    if (selId && items[selId] && items[selId].sec === sec) placeTool();
+    else if (tool.parentNode === box) box.removeChild(tool);
+    var em = box.parentNode.querySelector('.empty');
+    if (!list.length && loaded){ if (!em){ em = document.createElement('div'); em.className = 'empty'; em.textContent = 'まだ何も書かれていません。'; box.parentNode.insertBefore(em, box); } }
+    else if (em) em.parentNode.removeChild(em);
+    summary(sec, list);
+  }
+  function summary(sec, list){
+    var s = secOf(sec), el = $('sum-' + sec), h = '';
+    if (sec === 'items'){
+      var top = list.filter(function(x){ return !x.lv; }), done = top.filter(function(x){ return x.done; }).length;
+      var nowho = top.filter(function(x){ return !x.done && !x.who; }).length;
+      if (top.length) h = '<span>用意済み <b>' + done + '</b> / ' + top.length + '</span>' + (nowho ? '<span class="w">担当未定 <b>' + nowho + '</b></span>' : '');
+    } else if (s.done){
+      var all = list.filter(function(x){ return x.text; }), d = all.filter(function(x){ return x.done; }).length;
+      if (all.length) h = '<span>済み <b>' + d + '</b> / ' + all.length + '</span>';
+    }
+    var imp = list.filter(function(x){ return x.imp && !x.done; }).length;
+    if (imp) h += '<span class="w">要確認 <b>' + imp + '</b></span>';
+    el.innerHTML = h; el.style.display = h ? '' : 'none';
+  }
+  function renderAll(){ SECS.forEach(function(s){ render(s.id); }); metaFill(); }
+  function metaFill(){
+    Array.prototype.forEach.call(main.querySelectorAll('[data-meta]'), function(inp){
+      var m = items['meta_' + inp.getAttribute('data-meta')];
+      if (document.activeElement !== inp) inp.value = (m && m.text) || '';
+    });
+  }
+
+  /* ---------- 選ぶ・道具 ---------- */
+  function select(id){
+    if (selId === id) return;
+    var old = selId; selId = id;
+    if (old && rowsEl[old] && items[old]) fillRow(rowsEl[old], items[old]);
+    if (id && rowsEl[id] && items[id]) { fillRow(rowsEl[id], items[id]); placeTool(); }
+    else if (tool.parentNode) tool.parentNode.removeChild(tool);
+  }
+  function keepSel(id){ selId = null; select(id); }
+  function placeTool(){
+    var it = items[selId], el = rowsEl[selId]; if (!it || !el) return;
+    var s = secOf(it.sec), list = listOf(it.sec), i = idx(list, it.id), j = blockEnd(list, i);
+    var k = i - 1; while (k >= 0 && list[k].lv > it.lv) k--;
+    var canUp = k >= 0 && list[k].lv === it.lv, canDown = j < list.length && list[j].lv === it.lv;
+    var canIn = i > 0 && it.lv < Math.min(MAX_LV, list[i - 1].lv + 1), canOut = it.lv > 0;
+    tool.style.setProperty('--lv', it.lv || 0);
+    var h = '<button class="tb" data-t="up"' + (canUp ? '' : ' disabled') + '>↑</button><button class="tb" data-t="down"' + (canDown ? '' : ' disabled') + '>↓</button>' +
+      '<button class="tb" data-t="out"' + (canOut ? '' : ' disabled') + '>← 戻す</button><button class="tb" data-t="in"' + (canIn ? '' : ' disabled') + '>字下げ →</button>' +
+      '<button class="tb' + (it.imp ? ' on' : '') + '" data-t="imp">要確認</button><button class="tb" data-t="add">＋ 下に足す</button>' +
+      '<button class="tb del" data-t="del">削除</button>';
+    if (s.who) h += '<label class="tf">担当<input data-f="who" list="staffList" maxlength="30" placeholder="未定"></label>';
+    if (s.due) h += '<label class="tf">期限<input data-f="due" type="date"></label>';
+    var who = tool.querySelector('[data-f=who]'), keepWho = who && document.activeElement === who;
+    if (!keepWho){
+      tool.innerHTML = h;
+      var w = tool.querySelector('[data-f=who]'); if (w) w.value = it.who || '';
+      var d = tool.querySelector('[data-f=due]'); if (d) d.value = it.due || '';
+    }
+    tool.className = 'tool on';
+    if (el.nextSibling !== tool) el.parentNode.insertBefore(tool, el.nextSibling);
+  }
+  function focusRow(id, cls, atEnd){
+    setTimeout(function(){
+      var el = rowsEl[id]; if (!el) return;
+      var t = el.querySelector('.' + (cls || 'tx')) || el.querySelector('.tx');
+      t.focus();
+      if (atEnd !== false && t.setSelectionRange){ var n = t.value.length; try { t.setSelectionRange(n, n); } catch (e) {} }
+    }, 0);
+  }
+
+  /* ---------- 操作 ---------- */
+  main.addEventListener('click', function(e){
+    var t = e.target, row = t.closest && t.closest('.row');
+    if (t.closest && t.closest('.tool')){
+      var b = t.closest('[data-t]'); if (!b || b.disabled || !selId) return;
+      var a = b.getAttribute('data-t'), id = selId;
+      if (a === 'up') move(id, -1); else if (a === 'down') move(id, 1);
+      else if (a === 'in') shiftLv(id, 1); else if (a === 'out') shiftLv(id, -1);
+      else if (a === 'imp'){ upd(id, {imp:!items[id].imp}); render(items[id].sec); keepSel(id); }
+      else if (a === 'add') addAfter(items[id].sec, id);
+      else if (a === 'del'){ var p = remove(id); if (p) select(p.id); }
+      return;
+    }
+    var add = t.getAttribute && t.getAttribute('data-add');
+    if (add){ var l = listOf(add); addAfter(add, l.length ? l[l.length - 1].id : null, 0); return; }
+    var cp = t.getAttribute && t.getAttribute('data-copy');
+    if (cp){ copyText(cp, t); return; }
+    if (!row) return;
+    var id2 = row.getAttribute('data-id'), it = items[id2]; if (!it) return;
+    if (t.classList.contains('ck')){ upd(id2, {done:!it.done}); render(it.sec); return; }
+    if (t.classList.contains('more')){ select(selId === id2 ? null : id2); return; }
+    if (t.classList.contains('chip')){ select(id2); var f = t.getAttribute('data-f'); setTimeout(function(){ var x = tool.querySelector('[data-f=' + f + ']'); if (x) x.focus(); }, 0); return; }
+  });
+  main.addEventListener('focusin', function(e){
+    var t = e.target, row = t.closest && t.closest('.row');
+    if (row && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) select(row.getAttribute('data-id'));
+  });
+  main.addEventListener('input', function(e){
+    var t = e.target;
+    if (t.hasAttribute('data-meta')){
+      var mid = 'meta_' + t.getAttribute('data-meta');
+      if (!items[mid]){ items[mid] = {id:mid, sec:'meta', text:''}; colRef.doc(mid).set(stamp({sec:'meta', ord:0, lv:0, text:t.value})).catch(fail); }
+      laterText(mid, {text:t.value}); return;
+    }
+    if (t.closest('.tool')){
+      var f = t.getAttribute('data-f'); if (!f || !selId) return;
+      if (f === 'who') laterText(selId, {who:t.value.trim()});
+      return;
+    }
+    var row = t.closest('.row'); if (!row) return;
+    var id = row.getAttribute('data-id');
+    if (t.classList.contains('tx')){ autosize(t); laterText(id, {text:t.value}); }
+    else if (t.classList.contains('tm')) laterText(id, {time:t.value});
+  });
+  main.addEventListener('change', function(e){
+    var t = e.target;
+    if (t.closest && t.closest('.tool') && selId){
+      var f = t.getAttribute('data-f');
+      if (f === 'due'){ upd(selId, {due:t.value}); render(items[selId].sec); }
+      if (f === 'who'){ laterText(selId, {who:t.value.trim()}); flush(selId); render(items[selId].sec); }
+    }
+  });
+  main.addEventListener('focusout', function(e){
+    var t = e.target, row = t.closest && t.closest('.row');
+    if (row) flush(row.getAttribute('data-id'));
+    if (t.hasAttribute && t.hasAttribute('data-meta')) flush('meta_' + t.getAttribute('data-meta'));
+    if (t.closest && t.closest('.tool') && selId){ flush(selId); var id = selId; setTimeout(function(){ if (items[id]) render(items[id].sec); }, 0); }
+  });
+  main.addEventListener('keydown', function(e){
+    var t = e.target; if (!t.classList || !t.classList.contains('tx')) return;
+    if (e.isComposing || e.keyCode === 229) return;
+    var row = t.closest('.row'), id = row.getAttribute('data-id'), it = items[id]; if (!it) return;
+    if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); flush(id); addAfter(it.sec, id); }
+    else if (e.key === 'Tab'){ e.preventDefault(); flush(id); shiftLv(id, e.shiftKey ? -1 : 1); focusRow(id, 'tx'); }
+    else if (e.key === 'Backspace' && t.value === ''){
+      var list = listOf(it.sec); if (list.length <= 1) return;
+      e.preventDefault(); var p = remove(id); if (p){ select(p.id); focusRow(p.id, 'tx'); }
+    }
+  });
+  document.addEventListener('click', function(e){
+    if (selId && !(e.target.closest && (e.target.closest('.row') || e.target.closest('.tool') || e.target.closest('.toast')))) select(null);
+  });
+
+  /* 文字でコピー（LINE などに貼る用） */
+  function copyText(sec, btn){
+    var s = secOf(sec), lines = [s.title];
+    var m = items['meta_' + sec]; if (s.meta && m && m.text) lines.push(s.meta + '：' + m.text);
+    listOf(sec).forEach(function(it){
+      if (!it.text && !it.time) return;
+      var pre = new Array((it.lv || 0) + 1).join('　') + (s.done ? (it.done ? '☑ ' : '☐ ') : '・');
+      var x = (it.time ? it.time + ' ' : '') + (it.text || '');
+      if (it.who) x += '（担当 ' + it.who + '）';
+      if (it.due) x += '［' + fmtDue(it.due) + '］';
+      if (it.imp && !it.done) x += ' ※要確認';
+      lines.push(pre + x);
+    });
+    var txt = lines.join('\n'), done = function(){ btn.textContent = 'コピーしました'; setTimeout(function(){ btn.textContent = '文字でコピー'; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ fallback(txt); done(); });
+    else { fallback(txt); done(); }
+  }
+  function fallback(txt){ var a = document.createElement('textarea'); a.value = txt; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(a); }
+
+  var toastT = null;
+  function toast(msg, btn, fn){
+    $('toastMsg').textContent = msg; $('toastBtn').textContent = btn || ''; $('toastBtn').style.display = btn ? '' : 'none';
+    $('toastBtn').onclick = function(){ $('toast').className = 'toast'; if (fn) fn(); };
+    $('toast').className = 'toast on'; clearTimeout(toastT); toastT = setTimeout(function(){ $('toast').className = 'toast'; }, 6000);
+  }
+
+  /* ---------- 最初の内容（空のときだけ） ---------- */
+  var SEED = {
+    meta_agenda: '12/12 10:00',
+    meta_schedule: '12/20(日)',
+    agenda: [
+      [0, '各種競技内容の詰め'], [1, 'ルールの詳細詰め'],
+      [2, 'ブレイクたたかない縛り：ブレイクをたたいた時の失点周りのルール'], [2, 'ハンデ戦：1〜4位それぞれに付与する重りとミトンのハンデ詳細'], [2, 'Aimeガチャ：用意する設定のテーマセット決め'],
+      [1, '各競技で取り扱う楽曲の決定'],
+      [0, '運営からの挑戦状のルール詰め'], [1, '選曲方法の確定'], [1, '配点の確定'],
+      [0, '運営ダービーの内容詰め'], [1, '選曲方法の確定'], [1, '運営ダービー参加メンバーの決定'], [1, '配点周りは前回と同じルールでよいか'],
+      [0, '一発撮りの状況確認'],
+      [0, '備品用意担当と期限の設定']
+    ],
+    items: [
+      [0, '未使用のAime 6枚程度', 1], [1, 'Aimeガチャで使用する', 1], [1, 'Aimeについては当日までに設定まで必要となる', 1],
+      [0, 'Aimeガチャ用の抽選箱', 1], [1, '封筒とかでもOK', 1],
+      [0, 'レンコン 4枚'], [1, 'レンコンによる画面隠し種目で使用する'], [1, '2枚はすでにらとさんが持っているので、追加で2枚作成が必要', 1],
+      [0, 'ミトン', 0, 'よっしー'], [1, '前回使用したミトンを使いまわせるか？'], [1, 'よっしーさんが前回用意したものを持ってきてくれる'],
+      [0, 'おもり', 1], [1, 'ハンデにより重りの重さを調整する前提で複数用意が必要', 1],
+      [0, '目隠し'], [1, '6枚程度'], [1, '前回のが流用可能'], [2, '目隠しをだれが持っていたか確認が必要（kiinoさんがミトンと合わせて持って帰った？）', 1],
+      [0, '筆記用具', 0, 'つかさ'], [1, 'Tsukasaさんが持ってきてくれる'],
+      [0, '当日配るパンフレット', 0, 'るみる'], [1, 'るみるくんが用意してくれる'], [2, '表紙'], [2, 'タイムスケジュール'], [2, '注意事項'], [2, '著作権だけ注意'], [3, 'フリー素材もなしのほうが良いかも。使う場合は確認が必要そう'],
+      [0, 'エントリーシート', 0, 'お店側'], [1, 'お店側が用意してくれる']
+    ],
+    schedule: [
+      [0, '受付', 0, '11:00〜12:00'],
+      [0, '開会式', 0, '13:00〜13:30'], [1, '運営陣の紹介、注意事項の共有 7m程度'], [1, 'チーム分けの発表 3m程度'], [1, 'アイスブレイク（自己紹介、チーム名決め、種目の出場選手決め）20m程度'],
+      [0, 'チーム戦（前半）', 0, '13:30〜xx:xx'], [1, '無音maimai'], [1, 'オプションランダム（ルーレット、くじ引き）'], [1, 'ミトンmaimai'], [1, 'おもりmaimai'], [1, '11（仮）（低スコア）'], [1, '補助枠', 1], [1, 'ガチ勝負13'], [1, 'ガチ勝負13+'], [1, 'LIFE1'],
+      [0, 'エキシビション枠（仮）'], [1, '運営ダービー'],
+      [0, 'チーム戦（後半）', 0, 'xx:xx〜16:25'], [1, '100.0000%チャレンジ'], [1, 'ブレイクたたかない縛り'], [1, 'Aime交換'], [1, 'Aimeガチャ'], [1, 'ハンデ戦（ミトン、おもり）'], [1, '補助枠1', 1], [1, '補助枠2', 1], [1, 'ガチ勝負14'], [1, 'ガチ勝負14+'],
+      [0, '集計タイム', 0, '16:15〜16:30'], [0, '表彰', 0, '16:30〜16:45'], [0, '記念撮影', 0, '16:45〜17:00'], [0, '完全撤退', 0, '18:00']
+    ]
+  };
+  function seed(){
+    var b = db.batch();
+    b.set(colRef.doc('meta_agenda'), stamp({sec:'meta', ord:0, lv:0, text:SEED.meta_agenda}));
+    b.set(colRef.doc('meta_schedule'), stamp({sec:'meta', ord:0, lv:0, text:SEED.meta_schedule}));
+    ['agenda', 'items', 'schedule'].forEach(function(sec){
+      var s = secOf(sec);
+      SEED[sec].forEach(function(r, n){
+        var d = {sec:sec, ord:n + 1, lv:r[0], text:r[1]};
+        if (r[2]) d.imp = true;
+        if (s.done) d.done = false;
+        if (sec === 'items' && r[3]) d.who = r[3];
+        if (sec === 'schedule'){ d.time = r[3] || ''; }
+        b.set(colRef.doc(), stamp(d));
+      });
+    });
+    return b.commit();
+  }
+  function showStart(){
+    if ($('start')) return;
+    var d = document.createElement('div'); d.className = 'notice'; d.id = 'start'; d.style.marginBottom = '12px';
+    d.innerHTML = '<p>この議事録はまだ空です。</p><button class="pb main" id="seedBtn">これまでのメモ（議題・備品・スケジュール）から始める</button><button class="pb" id="blankBtn">空のまま始める</button>';
+    main.insertBefore(d, main.firstChild.nextSibling);
+    $('seedBtn').onclick = function(){ this.disabled = true; seed().then(function(){ var x = $('start'); if (x) x.parentNode.removeChild(x); }, function(e){ $('seedBtn').disabled = false; fail(e); }); };
+    $('blankBtn').onclick = function(){ var x = $('start'); if (x) x.parentNode.removeChild(x); };
+  }
+
+  /* ---------- 接続（リアルタイム） ---------- */
+  function fmtAt(ts){
+    if (!ts || !ts.toDate) return '';
+    var d = ts.toDate(); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function lastInfo(){
+    var best = null;
+    for (var id in items){ var a = items[id].at; if (a && a.toMillis && (!best || a.toMillis() > best.at.toMillis())) best = items[id]; }
+    return best ? '最終更新 ' + fmtAt(best.at) + (best.by ? '（' + best.by + '）' : '') : '';
+  }
+  try {
+    var app = (firebase.apps && firebase.apps.length) ? firebase.apps[0] : firebase.initializeApp(CONFIG);
+    db = firebase.firestore();
+    colRef = db.collection(COL).doc(key).collection('items');
+  } catch (e) {
+    setStatus('読み込めませんでした（通信を確認してください）', 'err'); return;
+  }
+  colRef.onSnapshot({includeMetadataChanges:true}, function(snap){
+    var touched = {};
+    snap.docChanges().forEach(function(ch){
+      var d = ch.doc.data(), id = ch.doc.id;
+      if (ch.type === 'removed'){ if (items[id]) touched[items[id].sec] = 1; delete items[id]; return; }
+      var old = items[id], it = {id:id, sec:d.sec, ord:+d.ord || 0, lv:+d.lv || 0, text:d.text || '', done:!!d.done, time:d.time || '', who:d.who || '', due:d.due || '', imp:!!d.imp, by:d.by || '', at:d.at || null};
+      var p = pending[id]; if (p) for (var k in p) if (k !== '_t') it[k] = p[k];   // 自分が書きかけの所は消さない
+      items[id] = it; touched[it.sec] = 1; if (old && old.sec !== it.sec) touched[old.sec] = 1;
+    });
+    var first = !loaded && !snap.metadata.fromCache;
+    if (!snap.metadata.fromCache) loaded = true;
+    if (first) renderAll(); else { for (var s in touched) if (secOf(s)) render(s); if (touched.meta) metaFill(); }
+    if (loaded && snap.empty) showStart();
+    if (!snap.empty){ var st = $('start'); if (st) st.parentNode.removeChild(st); }
+    if (lastErr && lastErr !== 'permission-denied') lastErr = '';
+    if (!lastErr) setStatus(snap.metadata.fromCache ? '接続中…' : 'リアルタイム更新中', snap.metadata.fromCache ? '' : 'on');
+    $('last').textContent = lastInfo();
+  }, function(e){
+    lastErr = e && e.code || 'error';
+    setStatus(lastErr === 'permission-denied' ? '読み込めません（Firebase の設定がまだのようです）' : '読み込めませんでした（通信を確認してください）', 'err');
+  });
+  window.addEventListener('beforeunload', function(){ for (var id in pending) flush(id); });
+})();
+</script>
+</body>
+</html>
