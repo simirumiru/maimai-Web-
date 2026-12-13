@@ -23,8 +23,6 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
 .dot.on{background:var(--ok)}
 .sub .last{flex-basis:100%;font-size:11px;color:var(--faint);margin-top:-4px}.sub .last:empty{display:none}.dot.err{background:#e0464b}
-.me select{font:inherit;font-size:13px;font-weight:700;padding:5px 8px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text)}
-.me span{display:block;font-size:10px;color:var(--faint);text-align:right;margin-bottom:1px}
 .tabs{display:flex;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:3px;margin-bottom:12px;position:sticky;top:6px;z-index:5}
 .tabs a{flex:1;text-align:center;padding:8px 0;border-radius:9px;color:var(--dim);text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}
 .tabs a.on{background:var(--panel);color:var(--text);box-shadow:var(--shadow)}
@@ -108,7 +106,6 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       <h1>交流会 議事録</h1>
       <p class="sub"><span class="dot" id="dot"></span><span id="status">読み込み中…</span><span class="last" id="last"></span></p>
     </div>
-    <label class="me"><span>書く人</span><select id="me"></select></label>
   </div>
   <div id="main"></div>
 </div>
@@ -130,7 +127,6 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   };
   var COL = 'meetup_minutes';
   var STAFF = ['るみる', 'ちはや', 'よっしー', 'つかさ', 'ラクーン', 'まる', 'らと', 'こだまだ〜'];
-  var ME_KEY = 'mmplate_meetup_me_v1';   // 運営からの挑戦状と同じ（名前を一度選べば両方で使える）
   var MAX_LV = 4;
   /* 項目（タブ）ごとの書ける欄
      done: チェック  who/due: 担当・期限  time: 時刻  meta: 上の1行（日時など） */
@@ -162,15 +158,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   var selId = null, loaded = false, lastErr = '';
   var pending = {};        // id -> 書き込み待ちのタイマー
 
-  /* ---------- 書く人 ---------- */
-  var me = '';
-  try { me = localStorage.getItem(ME_KEY) || ''; } catch (e) {}
-  (function(){
-    var s = $('me');
-    s.innerHTML = '<option value="">選んでください</option>' + STAFF.map(function(n){ return '<option' + (n === me ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
-    s.onchange = function(){ me = s.value; try { localStorage.setItem(ME_KEY, me); } catch (e) {} };
-    $('staffList').innerHTML = STAFF.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('');
-  })();
+  /* 担当の欄の候補（運営の名前） */
+  $('staffList').innerHTML = STAFF.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('');
 
   function setStatus(t, st){ $('status').textContent = t; $('dot').className = 'dot' + (st ? ' ' + st : ''); }
 
@@ -222,7 +211,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   function blockEnd(list, i){ var j = i + 1; while (j < list.length && list[j].lv > list[i].lv) j++; return j; }
 
   /* ---------- 書き込み ---------- */
-  function stamp(o){ o.by = me || ''; o.at = firebase.firestore.FieldValue.serverTimestamp(); return o; }
+  function stamp(o){ o.at = firebase.firestore.FieldValue.serverTimestamp(); return o; }
   function fail(e){ lastErr = (e && (e.code || e.message)) || 'error'; setStatus(lastErr === 'permission-denied' ? '書き込めません（Firebase の設定を確認してください）' : '保存できませんでした。通信を確認してください', 'err'); }
   function upd(id, o){ if (!items[id]) return; for (var k in o) items[id][k] = o[k]; colRef.doc(id).update(stamp(o)).catch(fail); }
   function laterText(id, o){
@@ -657,7 +646,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   function lastInfo(){
     var best = null;
     for (var id in items){ var a = items[id].at; if (a && a.toMillis && (!best || a.toMillis() > best.at.toMillis())) best = items[id]; }
-    return best ? '最終更新 ' + fmtAt(best.at) + (best.by ? '（' + best.by + '）' : '') : '';
+    return best ? '最終更新 ' + fmtAt(best.at) : '';
   }
   try {
     var app = (firebase.apps && firebase.apps.length) ? firebase.apps[0] : firebase.initializeApp(CONFIG);
