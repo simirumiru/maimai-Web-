@@ -341,25 +341,37 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       '<span class="chips"></span><button class="more" aria-label="操作">⋯</button>';
     return el;
   }
-  function autosize(t){ t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+  function autosize(t){
+    if (!t.offsetParent) return;           // 見えていない欄は、タブを開いたときに合わせる
+    var row = t.closest('.row'); if (row) row._sized = true;
+    var old = t.style.height;
+    t.style.height = '0px';
+    var h = t.scrollHeight + 'px';
+    t.style.height = h === old ? old : h;
+  }
+  /* 誰かが書き換えるたびに全部の行を書き直すと画面がカクつくので、変わった所だけ直す */
   function fillRow(el, it){
     var s = secOf(it.sec), lv = it.lv || 0;
-    el.style.setProperty('--lv', lv);
-    el.className = 'row lv' + lv + (it.done ? ' done' : '') + (it.imp ? ' imp' : '') + (selId === it.id ? ' sel' : '') + (s.time && lv > 0 && !it.time ? ' notime' : '');
-    var mk = el.querySelector('.mk'); if (mk) mk.textContent = MARKS[lv] || '・';
-    var ck = el.querySelector('.ck'); if (ck) ck.textContent = it.done ? '✓' : '';
+    var stateKey = [lv, it.done, it.imp, selId === it.id, it.text, it.time, it.who, it.due].join('\u0001');
+    if (el._k === stateKey) return;
+    el._k = stateKey;
+    if (el._lv !== lv){ el.style.setProperty('--lv', lv); el._lv = lv; el._sized = false; }
+    var cls = 'row lv' + lv + (it.done ? ' done' : '') + (it.imp ? ' imp' : '') + (selId === it.id ? ' sel' : '') + (s.time && lv > 0 && !it.time ? ' notime' : '');
+    if (el.className !== cls) el.className = cls;
+    var mk = el.querySelector('.mk'), mt = MARKS[lv] || '・'; if (mk && mk.textContent !== mt) mk.textContent = mt;
+    var ck = el.querySelector('.ck'), ct = it.done ? '✓' : ''; if (ck && ck.textContent !== ct) ck.textContent = ct;
     var tx = el.querySelector('.tx');
-    if (document.activeElement !== tx && !(pending[it.id] && 'text' in pending[it.id]) && tx.value !== (it.text || '')){ tx.value = it.text || ''; }
+    if (document.activeElement !== tx && !(pending[it.id] && 'text' in pending[it.id]) && tx.value !== (it.text || '')){ tx.value = it.text || ''; autosize(tx); }
+    else if (!el._sized) autosize(tx);
     var tm = el.querySelector('.tm');
-    if (tm && document.activeElement !== tm && !(pending[it.id] && 'time' in pending[it.id])) tm.value = it.time || '';
+    if (tm && document.activeElement !== tm && !(pending[it.id] && 'time' in pending[it.id]) && tm.value !== (it.time || '')) tm.value = it.time || '';
     var ch = '';
     if (s.who){
       if (it.who) ch += '<span class="chip who" data-f="who">担当 ' + esc(it.who) + '</span>';
       else if (it.sec === 'items' && lv === 0 && !it.done) ch += '<span class="chip nowho" data-f="who">担当 未定</span>';
     }
     if (s.due && it.due) ch += '<span class="chip due' + (!it.done && it.due < today() ? ' late' : '') + '" data-f="due">' + esc(fmtDue(it.due)) + '</span>';
-    var chips = el.querySelector('.chips'); if (chips.innerHTML !== ch) chips.innerHTML = ch;
-    requestAnimationFrame(function(){ autosize(tx); });
+    var chips = el.querySelector('.chips'); if (chips._h !== ch){ chips.innerHTML = ch; chips._h = ch; }
   }
   function render(sec){
     var list = listOf(sec), box = $('list-' + sec), seen = {};
@@ -368,8 +380,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       if (!el){ el = rowsEl[it.id] = makeRow(it); }
       seen[it.id] = 1;
       fillRow(el, it);
-      var at = box.children[n];
-      if (at !== el) box.insertBefore(el, at || null);
+      /* 並びが変わったときだけ動かす（選んだ行の道具は数えない） */
+      var prev = n ? rowsEl[list[n - 1].id] : null, want = prev ? prev.nextSibling : box.firstChild;
+      if (want === tool) want = tool.nextSibling;
+      if (want !== el) box.insertBefore(el, want || null);
     });
     Array.prototype.slice.call(box.children).forEach(function(el){
       var id = el.getAttribute && el.getAttribute('data-id');
@@ -474,13 +488,11 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       '<button class="tb del" data-t="del">削除</button>';
     if (s.who) h += '<label class="tf">担当<input data-f="who" list="staffList" maxlength="30" placeholder="未定"></label>';
     if (s.due) h += '<label class="tf">期限<input data-f="due" type="date"></label>';
-    var who = tool.querySelector('[data-f=who]'), keepWho = who && document.activeElement === who;
-    if (!keepWho){
-      tool.innerHTML = h;
-      var w = tool.querySelector('[data-f=who]'); if (w) w.value = it.who || '';
-      var d = tool.querySelector('[data-f=due]'); if (d) d.value = it.due || '';
-    }
-    tool.className = 'tool on';
+    var ae = document.activeElement, inTool = ae && tool.contains(ae);
+    if (tool._h !== h && !inTool){ tool.innerHTML = h; tool._h = h; }
+    var w = tool.querySelector('[data-f=who]'); if (w && w !== ae && w.value !== (it.who || '')) w.value = it.who || '';
+    var d = tool.querySelector('[data-f=due]'); if (d && d !== ae && d.value !== (it.due || '')) d.value = it.due || '';
+    if (tool.className !== 'tool on') tool.className = 'tool on';
     if (el.nextSibling !== tool) el.parentNode.insertBefore(tool, el.nextSibling);
   }
   function focusRow(id, cls, atEnd){
