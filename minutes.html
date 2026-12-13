@@ -75,7 +75,12 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .tf input[type=date]{width:140px}
 .newday{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
 .newday input{font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text)}
-#meetings .bh{border-bottom-color:#7c3aed}
+#v-log .fboxes .bh{border-bottom-color:#7c3aed}
+#v-decided .fboxes .bh{border-bottom-color:var(--ok)}
+.mrow.wide .mdate{flex:1;border-left-color:var(--ok)}
+.mrow.wide .mdate b{font-family:inherit;font-size:15px;font-weight:700;white-space:normal}
+.bh .mi.ttl input{font-size:16px}
+.newday input[type=text]{flex:1 1 200px}
 .mrow{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
 .mdate{flex:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;font:inherit;background:var(--panel);border:1px solid var(--border);border-left:4px solid #7c3aed;border-radius:12px;box-shadow:var(--shadow);padding:8px 12px;cursor:pointer;color:var(--text);text-align:left}
 .mdate b{font-family:'Orbitron',sans-serif;font-size:14px;font-weight:800;white-space:nowrap}
@@ -134,19 +139,28 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     {id:'agenda',   tab:'議題',       title:'次回の予定・議題', done:1, meta:'次回の日時', ph:'議題を入力'},
     {id:'items',    tab:'備品',       title:'必要となる備品',   done:1, who:1, due:1, ph:'備品を入力', doneLabel:'用意済み'},
     {id:'schedule', tab:'予定表', title:'当日のスケジュール', time:1, meta:'開催日', ph:'内容を入力'},
-    {id:'decided',  tab:'決定事項',   title:'決まったこと',     ph:'決まったことを入力'},
     {id:'memo',     tab:'メモ',       title:'メモ',             ph:'メモを入力'}
   ];
 
   var $ = function(id){ return document.getElementById(id); };
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-  /* 日ごとの議事録：sec は m_YYYYMMDD（同じ日に2つ目なら m_YYYYMMDD_2）。会議の名前は meta_m_… に入る */
-  var MEET = {}, WD = ['日', '月', '火', '水', '木', '金', '土'];
-  function isMeet(id){ return /^m_\d{8}(_\d+)?$/.test(id || ''); }
+  /* 一覧から開く形のタブ（議事録＝日ごと、決定事項＝題名ごと）
+     議事録：sec は m_YYYYMMDD、meta_m_… の text が概要
+     決定事項：sec は d_（作った時刻の36進）、meta_d_… の text が題名 */
+  var WD = ['日', '月', '火', '水', '木', '金', '土'], FSEC = {};
+  var FOLDS = {
+    log:     {re:/^m_\d{8}(_\d+)?$/, tab:'議事録', back:'← 議事録の一覧へ', drop:'この日を消す', empty:'まだ日ごとの議事録はありません。上で日付を選んで作ってください。'},
+    decided: {re:/^d_[a-z0-9]+$/,     tab:'決定事項', back:'← 決定事項の一覧へ', drop:'この決定事項を消す', empty:'まだ決定事項はありません。上で題名を書いて作ってください。'}
+  };
+  var FKEYS = ['log', 'decided'];
+  function foldOf(id){ for (var k in FOLDS) if (FOLDS[k].re.test(id || '')) return k; return ''; }
+  function isMeet(id){ return !!foldOf(id); }
   function meetDate(id){ var m = /^m_(\d{4})(\d{2})(\d{2})/.exec(id); var d = new Date(+m[1], +m[2] - 1, +m[3]); return m[1] + '/' + m[2] + '/' + m[3] + '（' + WD[d.getDay()] + '）'; }
+  function foldTitle(id){ if (foldOf(id) === 'log') return meetDate(id); var m = items['meta_' + id]; return (m && m.text) || '（題名なし）'; }
   function secOf(id){
     for (var i = 0; i < SECS.length; i++) if (SECS[i].id === id) return SECS[i];
-    if (isMeet(id)) return MEET[id] || (MEET[id] = {id:id, title:meetDate(id) + 'の議事録', who:1, due:1, ph:'内容を入力', meeting:1});
+    var f = foldOf(id);
+    if (f) return FSEC[id] || (FSEC[id] = {id:id, fold:f, title:f === 'log' ? meetDate(id) + 'の議事録' : '', who:1, due:1, ph:'内容を入力', meeting:1});
     return null;
   }
 
@@ -166,30 +180,38 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   /* ---------- 画面の骨組み ---------- */
   var main = $('main');
   function boxHTML(s){
-    return '<div class="box" data-box="' + s.id + '"><div class="bh"><h2>' + esc(s.title) + '</h2>' +
+    var dec = s.fold === 'decided';
+    return '<div class="box" data-box="' + s.id + '"><div class="bh">' + (dec ? '' : '<h2>' + esc(s.title) + '</h2>') +
       (s.meta ? '<label class="mi">' + esc(s.meta) + '<input data-meta="' + s.id + '" placeholder="未定"></label>' : '') +
-      (s.meeting ? '<label class="mi">概要<input data-meta="' + s.id + '" placeholder="この日の概要（なくてもOK）" maxlength="200"></label>' : '') + '</div>' +
+      (s.fold === 'log' ? '<label class="mi">概要<input data-meta="' + s.id + '" placeholder="この日の概要（なくてもOK）" maxlength="200"></label>' : '') +
+      (dec ? '<label class="mi ttl">題名<input data-meta="' + s.id + '" placeholder="題名" maxlength="200"></label>' : '') + '</div>' +
       '<div class="sum" id="sum-' + s.id + '"></div><div class="list" id="list-' + s.id + '"></div>' +
       '<button class="add" data-add="' + s.id + '">＋ 行を足す</button></div>' +
-      '<div class="acts">' + (s.meeting ? '<button class="tb del" data-dropmeet="' + s.id + '">この日を消す</button>' : '') + '<button class="tb" data-copy="' + s.id + '">文字でコピー</button></div>';
+      '<div class="acts">' + (s.meeting ? '<button class="tb del" data-dropmeet="' + s.id + '">' + FOLDS[s.fold].drop + '</button>' : '') + '<button class="tb" data-copy="' + s.id + '">文字でコピー</button></div>';
   }
-  main.innerHTML = '<nav class="tabs"><a href="#log" data-v="log">議事録</a>' + SECS.map(function(s){ return '<a href="#' + s.id + '" data-v="' + s.id + '">' + esc(s.tab) + '</a>'; }).join('') + '</nav>' +
-    '<section class="view" id="v-log"><div class="newday"><input type="date" id="newDate"><button class="pb main" id="newDay">この日の議事録を作る</button></div>' +
-    '<div id="meetList"></div><div class="empty" id="noMeet">まだ日ごとの議事録はありません。上で日付を選んで作ってください。</div>' +
-    '<div id="meetOpen" style="display:none"><button class="back" data-back="1">← 議事録の一覧へ</button><div id="meetings"></div></div></section>' +
+  var TABS = ['log', 'agenda', 'items', 'schedule', 'decided', 'memo'];
+  function foldView(k){
+    var f = FOLDS[k], mk = k === 'log' ? '<input type="date" id="new-log"><button class="pb main" data-new="log">この日の議事録を作る</button>'
+                                       : '<input type="text" id="new-decided" placeholder="題名（例：運営ダービーの配点）" maxlength="200"><button class="pb main" data-new="decided">作る</button>';
+    return '<section class="view" id="v-' + k + '"><div class="newday">' + mk + '</div>' +
+      '<div class="flist" id="flist-' + k + '"></div><div class="empty" id="fnone-' + k + '">' + f.empty + '</div>' +
+      '<div id="fopen-' + k + '" style="display:none"><button class="back" data-back="' + k + '">' + f.back + '</button><div class="fboxes" id="fboxes-' + k + '"></div></div></section>';
+  }
+  main.innerHTML = '<nav class="tabs">' + TABS.map(function(id){ var t = FOLDS[id] ? FOLDS[id].tab : secOf(id).tab; return '<a href="#' + id + '" data-v="' + id + '">' + esc(t) + '</a>'; }).join('') + '</nav>' +
+    FKEYS.map(foldView).join('') +
     SECS.map(function(s){ return '<section class="view" id="v-' + s.id + '">' + boxHTML(s) + '</section>'; }).join('');
 
-  /* #log は一覧、#log/m_20261212 はその日の議事録を開いた状態 */
-  function openMeet(){ var m = /^#log\/(m_\d{8}(?:_\d+)?)$/.exec(location.hash); return m ? m[1] : ''; }
-  function curView(){ var h = location.hash.slice(1); if (/^log(\/|$)/.test(h)) return 'log'; return (secOf(h) && !isMeet(h)) ? h : 'log'; }
+  /* #log は一覧、#log/m_20261212 はその日を開いた状態（決定事項は #decided/d_…） */
+  function openId(k){ var m = /^#(\w+)\/([\w-]+)$/.exec(location.hash); return m && m[1] === k && foldOf(m[2]) === k ? m[2] : ''; }
+  function curView(){ var h = location.hash.slice(1).split('/')[0]; return (FOLDS[h] || (secOf(h) && !isMeet(h))) ? h : 'log'; }
   function showView(){
     var v = curView();
     Array.prototype.forEach.call(main.querySelectorAll('.tabs a'), function(a){ a.classList.toggle('on', a.getAttribute('data-v') === v); });
-    $('v-log').classList.toggle('on', v === 'log');
+    FKEYS.forEach(function(k){ $('v-' + k).classList.toggle('on', k === v); });
     SECS.forEach(function(s){ $('v-' + s.id).classList.toggle('on', s.id === v); });
-    var key2 = v + '|' + openMeet();
+    var key2 = location.hash;
     if (key2 !== showView.last){ showView.last = key2; select(null); }
-    showMeet(); sizeAll();
+    showFolds(); sizeAll();
   }
   function sizeAll(){ Array.prototype.forEach.call(main.querySelectorAll('.view.on .tx'), autosize); }
   window.addEventListener('hashchange', showView);
@@ -365,49 +387,51 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (imp) h += '<span class="w">要確認 <b>' + imp + '</b></span>';
     el.innerHTML = h; el.style.display = h ? '' : 'none';
   }
-  function meetIds(){
+  function foldIds(k){
     var h = {};
-    for (var id in items){ var it = items[id]; if (isMeet(it.sec)) h[it.sec] = 1; if (id.indexOf('meta_m_') === 0) h[id.slice(5)] = 1; }
-    return Object.keys(h).sort().reverse();   // 新しい日が上
+    for (var id in items){ var it = items[id]; if (foldOf(it.sec) === k) h[it.sec] = 1; if (id.indexOf('meta_') === 0 && foldOf(id.slice(5)) === k) h[id.slice(5)] = 1; }
+    return Object.keys(h).sort().reverse();   // 新しいものが上
   }
-  function renderMeetings(){
-    var ids = meetIds(), wrap = $('meetings'), want = {};
+  function renderFolds(){ FKEYS.forEach(renderFold); metaFill(); showFolds(); }
+  function renderFold(k){
+    var ids = foldIds(k), wrap = $('fboxes-' + k), want = {};
     ids.forEach(function(id, n){
       want[id] = 1;
       var el = wrap.querySelector('[data-meet="' + id + '"]');
       if (!el){ el = document.createElement('div'); el.setAttribute('data-meet', id); el.innerHTML = boxHTML(secOf(id)); }
       if (wrap.children[n] !== el) wrap.insertBefore(el, wrap.children[n] || null);
       render(id);
-      var drop = el.querySelector('[data-dropmeet]'); if (drop) drop.style.display = listOf(id).length ? 'none' : '';
     });
     Array.prototype.slice.call(wrap.children).forEach(function(el){ if (!want[el.getAttribute('data-meet')]) wrap.removeChild(el); });
-    /* 一覧：日付のボタン（押すと開く）と、横に概要 */
-    var lw = $('meetList');
+    /* 一覧：ボタン（押すと開く）。議事録は横に概要の欄 */
+    var lw = $('flist-' + k);
     ids.forEach(function(id, n){
       var r = lw.querySelector('[data-mrow="' + id + '"]');
       if (!r){
-        r = document.createElement('div'); r.className = 'mrow'; r.setAttribute('data-mrow', id);
-        r.innerHTML = '<button class="mdate" data-open="' + id + '"><b>' + esc(meetDate(id)) + '</b><span class="mc"></span></button>' +
-          '<input class="msum" data-meta="' + id + '" placeholder="概要を書く" maxlength="200">';
+        r = document.createElement('div'); r.className = 'mrow' + (k === 'log' ? '' : ' wide'); r.setAttribute('data-mrow', id);
+        r.innerHTML = '<button class="mdate" data-open="' + id + '"><b></b><span class="mc"></span></button>' +
+          (k === 'log' ? '<input class="msum" data-meta="' + id + '" placeholder="概要を書く" maxlength="200">' : '');
       }
+      var b = r.querySelector('.mdate b'), tt = foldTitle(id); if (b.textContent !== tt) b.textContent = tt;
       var c = listOf(id).filter(function(x){ return x.text; }).length;
       r.querySelector('.mc').textContent = c ? c + '行' : '空';
       if (lw.children[n] !== r) lw.insertBefore(r, lw.children[n] || null);
     });
     Array.prototype.slice.call(lw.children).forEach(function(el){ if (!want[el.getAttribute('data-mrow')]) lw.removeChild(el); });
-    $('noMeet').style.display = ids.length || !loaded ? 'none' : '';
-    metaFill(); showMeet();
+    $('fnone-' + k).style.display = ids.length || !loaded ? 'none' : '';
   }
-  function showMeet(){
-    var id = openMeet(), ok = id && $('meetings').querySelector('[data-meet="' + id + '"]');
-    $('meetList').style.display = ok ? 'none' : '';
-    $('meetOpen').style.display = ok ? '' : 'none';
-    $('v-log').querySelector('.newday').style.display = ok ? 'none' : '';
-    if (ok) $('noMeet').style.display = 'none';
-    Array.prototype.forEach.call($('meetings').children, function(el){ el.style.display = el.getAttribute('data-meet') === id ? '' : 'none'; });
-    if (ok) Array.prototype.forEach.call(ok.querySelectorAll('.tx'), autosize);
+  function showFolds(){
+    FKEYS.forEach(function(k){
+      var id = openId(k), ok = id && $('fboxes-' + k).querySelector('[data-meet="' + id + '"]');
+      $('flist-' + k).style.display = ok ? 'none' : '';
+      $('fopen-' + k).style.display = ok ? '' : 'none';
+      $('v-' + k).querySelector('.newday').style.display = ok ? 'none' : '';
+      if (ok) $('fnone-' + k).style.display = 'none';
+      Array.prototype.forEach.call($('fboxes-' + k).children, function(el){ el.style.display = el.getAttribute('data-meet') === id ? '' : 'none'; });
+      if (ok) Array.prototype.forEach.call(ok.querySelectorAll('.tx'), autosize);
+    });
   }
-  function renderAll(){ SECS.forEach(function(s){ render(s.id); }); renderMeetings(); metaFill(); }
+  function renderAll(){ SECS.forEach(function(s){ render(s.id); }); renderFolds(); }
   function metaFill(){
     Array.prototype.forEach.call(main.querySelectorAll('[data-meta]'), function(inp){
       var m = items['meta_' + inp.getAttribute('data-meta')];
@@ -472,12 +496,14 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     }
     var add = t.getAttribute && t.getAttribute('data-add');
     if (add){ var l = listOf(add); addAfter(add, l.length ? l[l.length - 1].id : null, 0); return; }
-    if (t.id === 'newDay'){ newMeeting(); return; }
+    var nw = t.getAttribute && t.getAttribute('data-new');
+    if (nw){ newFold(nw); return; }
     var op = t.closest && t.closest('[data-open]');
-    if (op){ location.hash = '#log/' + op.getAttribute('data-open'); window.scrollTo(0, 0); return; }
-    if (t.getAttribute && t.getAttribute('data-back')){ location.hash = '#log'; return; }
+    if (op){ var oid = op.getAttribute('data-open'); location.hash = '#' + foldOf(oid) + '/' + oid; window.scrollTo(0, 0); return; }
+    var bk = t.getAttribute && t.getAttribute('data-back');
+    if (bk){ location.hash = '#' + bk; return; }
     var dm = t.getAttribute && t.getAttribute('data-dropmeet');
-    if (dm){ if (listOf(dm).length) return; flush('meta_' + dm); delete items['meta_' + dm]; colRef.doc('meta_' + dm).delete().catch(fail); location.hash = '#log'; renderMeetings(); return; }
+    if (dm){ if (listOf(dm).length) return; flush('meta_' + dm); delete items['meta_' + dm]; colRef.doc('meta_' + dm).delete().catch(fail); location.hash = '#' + foldOf(dm); renderFolds(); return; }
     var cp = t.getAttribute && t.getAttribute('data-copy');
     if (cp){ copyText(cp, t); return; }
     if (!row) return;
@@ -537,25 +563,33 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (selId && !keep && !(e.target.closest && (e.target.closest('.row') || e.target.closest('.tool') || e.target.closest('.toast')))) select(null);
   });
 
-  /* 日ごとの議事録を作る（同じ日がもうあれば、その日の欄へ移るだけ） */
-  $('newDate').value = today();
-  function newMeeting(){
-    var v = $('newDate').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
-    var id = 'm_' + v.replace(/-/g, '');
-    var isNew = meetIds().indexOf(id) < 0;
-    if (isNew){
-      items['meta_' + id] = {id:'meta_' + id, sec:'meta', text:'', ord:0, lv:0};
-      colRef.doc('meta_' + id).set(stamp({sec:'meta', ord:0, lv:0, text:''})).catch(fail);
-      renderMeetings();
+  /* 新しく作る：議事録は日付（同じ日がもうあれば開くだけ）、決定事項は題名 */
+  $('new-log').value = today();
+  $('new-decided').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); newFold('decided'); } });
+  function newFold(k){
+    var id, title = '';
+    if (k === 'log'){
+      var v = $('new-log').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+      id = 'm_' + v.replace(/-/g, '');
+    } else {
+      title = $('new-decided').value.trim(); if (!title){ $('new-decided').focus(); return; }
+      id = 'd_' + Date.now().toString(36);
+      $('new-decided').value = '';
     }
-    location.hash = '#log/' + id; showView(); window.scrollTo(0, 0);
+    var isNew = foldIds(k).indexOf(id) < 0;
+    if (isNew){
+      items['meta_' + id] = {id:'meta_' + id, sec:'meta', text:title, ord:0, lv:0};
+      colRef.doc('meta_' + id).set(stamp({sec:'meta', ord:0, lv:0, text:title})).catch(fail);
+      renderFolds();
+    }
+    location.hash = '#' + k + '/' + id; showView(); window.scrollTo(0, 0);
     if (isNew && !listOf(id).length) addAfter(id, null, 0);
   }
   /* 文字でコピー（LINE などに貼る用） */
   function copyText(sec, btn){
-    var s = secOf(sec), lines = [s.title];
+    var s = secOf(sec), lines = [s.fold === 'decided' ? '決定事項：' + foldTitle(sec) : s.title];
     var m = items['meta_' + sec];
-    if (s.meeting && m && m.text) lines.push('概要：' + m.text);
+    if (s.fold === 'log' && m && m.text) lines.push('概要：' + m.text);
     else if (s.meta && m && m.text) lines.push(s.meta + '：' + m.text);
     listOf(sec).forEach(function(it){
       if (!it.text && !it.time) return;
@@ -669,7 +703,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (first) renderAll(); else {
       var mt = false;
       for (var s in touched){ if (isMeet(s)) mt = true; else if (secOf(s)) render(s); }
-      if (touched.meta || mt) renderMeetings();
+      if (touched.meta || mt) renderFolds();
     }
     if (loaded && snap.empty) showStart();
     if (!snap.empty){ var st = $('start'); if (st) st.parentNode.removeChild(st); }
