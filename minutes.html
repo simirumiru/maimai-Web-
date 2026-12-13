@@ -82,6 +82,13 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 #v-memo .fboxes .bh{border-bottom-color:var(--accent)}
 #v-memo .mrow.wide .mdate{border-left-color:var(--accent)}
 .legacy{margin-top:16px}
+.toc{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:6px 8px 8px;margin:6px 0 10px}
+.toc-h{font-size:11px;font-weight:700;color:var(--faint);padding:0 4px 4px}
+.toc-a{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;font:inherit;font-size:14px;font-weight:700;color:var(--accent);background:transparent;border:0;border-radius:7px;padding:5px 6px;cursor:pointer;line-height:1.45}
+.toc-a:hover{background:var(--panel)}
+.toc-a span{flex:none;min-width:16px;font-family:'Orbitron',sans-serif;font-size:11px;color:var(--faint)}
+.row.flash{animation:flash 1.6s ease}
+@keyframes flash{0%,40%{background:#fff3c4}100%{background:transparent}}
 .mrow.wide .mdate{flex:1;border-left-color:var(--ok)}
 .mrow.wide .mdate b{font-family:inherit;font-size:15px;font-weight:700;white-space:normal}
 .bh .mi.ttl input{font-size:16px}
@@ -195,6 +202,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       (s.meta ? '<label class="mi">' + esc(s.meta) + '<input data-meta="' + s.id + '" placeholder="未定"></label>' : '') +
       (s.fold === 'log' ? '<label class="mi">概要<input data-meta="' + s.id + '" placeholder="この日の概要（なくてもOK）" maxlength="200"></label>' : '') +
       (dec ? '<label class="mi ttl">題名<input data-meta="' + s.id + '" placeholder="題名" maxlength="200"></label>' : '') + '</div>' +
+      (s.meeting ? '<nav class="toc" id="toc-' + s.id + '" style="display:none"></nav>' : '') +
       '<div class="sum" id="sum-' + s.id + '"></div><div class="list" id="list-' + s.id + '"></div>' +
       '<button class="add" data-add="' + s.id + '">＋ 行を足す</button></div>' +
       '<div class="acts">' + (s.meeting ? '<button class="tb del" data-dropmeet="' + s.id + '">' + FOLDS[s.fold].drop + '</button>' : '') + '<button class="tb" data-copy="' + s.id + '">文字でコピー</button></div>';
@@ -397,7 +405,23 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     else if (em) em.parentNode.removeChild(em);
     summary(sec, list);
     if (LEG[sec]){ var lg = $('legacy-' + sec); if (lg) lg.style.display = list.some(function(x){ return x.text; }) && !openId(sec) ? '' : 'none'; }
-    if (isMeet(sec)){ var dr = box.parentNode.parentNode.querySelector('[data-dropmeet]'); if (dr) dr.style.display = list.length ? 'none' : ''; }
+    if (isMeet(sec)){ var dr = box.parentNode.parentNode.querySelector('[data-dropmeet]'); if (dr) dr.style.display = list.length ? 'none' : ''; toc(sec, list); }
+  }
+  /* 見出し一覧（いちばん左の行が見出し）。押すとその見出しまで飛ぶ */
+  function toc(sec, list){
+    var el = $('toc-' + sec); if (!el) return;
+    var hs = list.filter(function(x){ return !x.lv && x.text; });
+    var h = hs.length < 2 ? '' : '<div class="toc-h">見出し</div>' + hs.map(function(x, n){
+      return '<button class="toc-a" data-jump="' + x.id + '"><span>' + (n + 1) + '</span>' + esc(x.text.split('\n')[0]) + '</button>';
+    }).join('');
+    if (el._h !== h){ el.innerHTML = h; el._h = h; el.style.display = h ? '' : 'none'; }
+  }
+  function jump(id){
+    var el = rowsEl[id]; if (!el) return;
+    var tabs = main.querySelector('.tabs'), off = (tabs ? tabs.getBoundingClientRect().height : 0) + 18;
+    window.scrollTo({top:el.getBoundingClientRect().top + window.pageYOffset - off, behavior:'smooth'});
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    setTimeout(function(){ el.classList.remove('flash'); }, 1600);
   }
   function summary(sec, list){
     var s = secOf(sec), el = $('sum-' + sec), h = '';
@@ -525,6 +549,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (nw){ newFold(nw); return; }
     var op = t.closest && t.closest('[data-open]');
     if (op){ var oid = op.getAttribute('data-open'); location.hash = '#' + foldOf(oid) + '/' + oid; window.scrollTo(0, 0); return; }
+    var jp = t.closest && t.closest('[data-jump]');
+    if (jp){ jump(jp.getAttribute('data-jump')); return; }
     var bk = t.getAttribute && t.getAttribute('data-back');
     if (bk){ location.hash = '#' + bk; return; }
     var dm = t.getAttribute && t.getAttribute('data-dropmeet');
