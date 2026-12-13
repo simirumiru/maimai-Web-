@@ -78,6 +78,13 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .newday{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
 .newday input{font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text)}
 #meetings .bh{border-bottom-color:#7c3aed}
+.mrow{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+.mdate{flex:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;font:inherit;background:var(--panel);border:1px solid var(--border);border-left:4px solid #7c3aed;border-radius:12px;box-shadow:var(--shadow);padding:8px 12px;cursor:pointer;color:var(--text);text-align:left}
+.mdate b{font-family:'Orbitron',sans-serif;font-size:14px;font-weight:800;white-space:nowrap}
+.mdate .mc{font-size:11px;color:var(--faint);font-weight:700}
+.msum{flex:1;font:inherit;font-size:14px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--panel);color:var(--text)}
+.msum:focus{outline:0;border-color:var(--accent)}
+.back{font:inherit;font-size:13px;font-weight:700;color:var(--accent);background:transparent;border:0;padding:2px 2px 10px;cursor:pointer}
 .add{display:block;width:100%;margin-top:6px;font:inherit;font-size:13px;font-weight:700;color:var(--dim);background:transparent;border:1px dashed #c3d1da;border-radius:10px;padding:7px;cursor:pointer}
 .empty{color:var(--faint);font-size:13px;padding:10px 6px}
 .acts{display:flex;gap:6px;justify-content:flex-end;margin:-4px 0 10px}
@@ -140,7 +147,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   /* 日ごとの議事録：sec は m_YYYYMMDD（同じ日に2つ目なら m_YYYYMMDD_2）。会議の名前は meta_m_… に入る */
   var MEET = {}, WD = ['日', '月', '火', '水', '木', '金', '土'];
   function isMeet(id){ return /^m_\d{8}(_\d+)?$/.test(id || ''); }
-  function meetDate(id){ var m = /^m_(\d{4})(\d{2})(\d{2})/.exec(id); var d = new Date(+m[1], +m[2] - 1, +m[3]); return (+m[2]) + '/' + (+m[3]) + '（' + WD[d.getDay()] + '）'; }
+  function meetDate(id){ var m = /^m_(\d{4})(\d{2})(\d{2})/.exec(id); var d = new Date(+m[1], +m[2] - 1, +m[3]); return m[1] + '/' + m[2] + '/' + m[3] + '（' + WD[d.getDay()] + '）'; }
   function secOf(id){
     for (var i = 0; i < SECS.length; i++) if (SECS[i].id === id) return SECS[i];
     if (isMeet(id)) return MEET[id] || (MEET[id] = {id:id, title:meetDate(id) + 'の議事録', who:1, due:1, ph:'内容を入力', meeting:1});
@@ -172,23 +179,28 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   function boxHTML(s){
     return '<div class="box" data-box="' + s.id + '"><div class="bh"><h2>' + esc(s.title) + '</h2>' +
       (s.meta ? '<label class="mi">' + esc(s.meta) + '<input data-meta="' + s.id + '" placeholder="未定"></label>' : '') +
-      (s.meeting ? '<label class="mi"><input data-meta="' + s.id + '" placeholder="会議の名前（なくてもOK）" maxlength="100"></label>' : '') + '</div>' +
+      (s.meeting ? '<label class="mi">概要<input data-meta="' + s.id + '" placeholder="この日の概要（なくてもOK）" maxlength="200"></label>' : '') + '</div>' +
       '<div class="sum" id="sum-' + s.id + '"></div><div class="list" id="list-' + s.id + '"></div>' +
       '<button class="add" data-add="' + s.id + '">＋ 行を足す</button></div>' +
       '<div class="acts">' + (s.meeting ? '<button class="tb del" data-dropmeet="' + s.id + '">この日を消す</button>' : '') + '<button class="tb" data-copy="' + s.id + '">文字でコピー</button></div>';
   }
   main.innerHTML = '<nav class="tabs"><a href="#log" data-v="log">議事録</a>' + SECS.map(function(s){ return '<a href="#' + s.id + '" data-v="' + s.id + '">' + esc(s.tab) + '</a>'; }).join('') + '</nav>' +
     '<section class="view" id="v-log"><div class="newday"><input type="date" id="newDate"><button class="pb main" id="newDay">この日の議事録を作る</button></div>' +
-    '<div id="meetings"></div><div class="empty" id="noMeet">まだ日ごとの議事録はありません。上で日付を選んで作ってください。</div></section>' +
+    '<div id="meetList"></div><div class="empty" id="noMeet">まだ日ごとの議事録はありません。上で日付を選んで作ってください。</div>' +
+    '<div id="meetOpen" style="display:none"><button class="back" data-back="1">← 議事録の一覧へ</button><div id="meetings"></div></div></section>' +
     SECS.map(function(s){ return '<section class="view" id="v-' + s.id + '">' + boxHTML(s) + '</section>'; }).join('');
 
-  function curView(){ var h = location.hash.slice(1); return (h === 'log' || (secOf(h) && !isMeet(h))) ? h : 'log'; }
+  /* #log は一覧、#log/m_20261212 はその日の議事録を開いた状態 */
+  function openMeet(){ var m = /^#log\/(m_\d{8}(?:_\d+)?)$/.exec(location.hash); return m ? m[1] : ''; }
+  function curView(){ var h = location.hash.slice(1); if (/^log(\/|$)/.test(h)) return 'log'; return (secOf(h) && !isMeet(h)) ? h : 'log'; }
   function showView(){
     var v = curView();
     Array.prototype.forEach.call(main.querySelectorAll('.tabs a'), function(a){ a.classList.toggle('on', a.getAttribute('data-v') === v); });
     $('v-log').classList.toggle('on', v === 'log');
     SECS.forEach(function(s){ $('v-' + s.id).classList.toggle('on', s.id === v); });
-    select(null); sizeAll();
+    var key2 = v + '|' + openMeet();
+    if (key2 !== showView.last){ showView.last = key2; select(null); }
+    showMeet(); sizeAll();
   }
   function sizeAll(){ Array.prototype.forEach.call(main.querySelectorAll('.view.on .tx'), autosize); }
   window.addEventListener('hashchange', showView);
@@ -380,8 +392,31 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       var drop = el.querySelector('[data-dropmeet]'); if (drop) drop.style.display = listOf(id).length ? 'none' : '';
     });
     Array.prototype.slice.call(wrap.children).forEach(function(el){ if (!want[el.getAttribute('data-meet')]) wrap.removeChild(el); });
+    /* 一覧：日付のボタン（押すと開く）と、横に概要 */
+    var lw = $('meetList');
+    ids.forEach(function(id, n){
+      var r = lw.querySelector('[data-mrow="' + id + '"]');
+      if (!r){
+        r = document.createElement('div'); r.className = 'mrow'; r.setAttribute('data-mrow', id);
+        r.innerHTML = '<button class="mdate" data-open="' + id + '"><b>' + esc(meetDate(id)) + '</b><span class="mc"></span></button>' +
+          '<input class="msum" data-meta="' + id + '" placeholder="概要を書く" maxlength="200">';
+      }
+      var c = listOf(id).filter(function(x){ return x.text; }).length;
+      r.querySelector('.mc').textContent = c ? c + '行' : '空';
+      if (lw.children[n] !== r) lw.insertBefore(r, lw.children[n] || null);
+    });
+    Array.prototype.slice.call(lw.children).forEach(function(el){ if (!want[el.getAttribute('data-mrow')]) lw.removeChild(el); });
     $('noMeet').style.display = ids.length || !loaded ? 'none' : '';
-    metaFill();
+    metaFill(); showMeet();
+  }
+  function showMeet(){
+    var id = openMeet(), ok = id && $('meetings').querySelector('[data-meet="' + id + '"]');
+    $('meetList').style.display = ok ? 'none' : '';
+    $('meetOpen').style.display = ok ? '' : 'none';
+    $('v-log').querySelector('.newday').style.display = ok ? 'none' : '';
+    if (ok) $('noMeet').style.display = 'none';
+    Array.prototype.forEach.call($('meetings').children, function(el){ el.style.display = el.getAttribute('data-meet') === id ? '' : 'none'; });
+    if (ok) Array.prototype.forEach.call(ok.querySelectorAll('.tx'), autosize);
   }
   function renderAll(){ SECS.forEach(function(s){ render(s.id); }); renderMeetings(); metaFill(); }
   function metaFill(){
@@ -449,8 +484,11 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     var add = t.getAttribute && t.getAttribute('data-add');
     if (add){ var l = listOf(add); addAfter(add, l.length ? l[l.length - 1].id : null, 0); return; }
     if (t.id === 'newDay'){ newMeeting(); return; }
+    var op = t.closest && t.closest('[data-open]');
+    if (op){ location.hash = '#log/' + op.getAttribute('data-open'); window.scrollTo(0, 0); return; }
+    if (t.getAttribute && t.getAttribute('data-back')){ location.hash = '#log'; return; }
     var dm = t.getAttribute && t.getAttribute('data-dropmeet');
-    if (dm){ if (listOf(dm).length) return; flush('meta_' + dm); delete items['meta_' + dm]; colRef.doc('meta_' + dm).delete().catch(fail); renderMeetings(); return; }
+    if (dm){ if (listOf(dm).length) return; flush('meta_' + dm); delete items['meta_' + dm]; colRef.doc('meta_' + dm).delete().catch(fail); location.hash = '#log'; renderMeetings(); return; }
     var cp = t.getAttribute && t.getAttribute('data-copy');
     if (cp){ copyText(cp, t); return; }
     if (!row) return;
@@ -506,7 +544,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     }
   });
   document.addEventListener('click', function(e){
-    if (selId && !(e.target.closest && (e.target.closest('.row') || e.target.closest('.tool') || e.target.closest('.toast')))) select(null);
+    var ae = document.activeElement, keep = ae && ae.closest && (ae.closest('.row') || ae.closest('.tool'));
+    if (selId && !keep && !(e.target.closest && (e.target.closest('.row') || e.target.closest('.tool') || e.target.closest('.toast')))) select(null);
   });
 
   /* 日ごとの議事録を作る（同じ日がもうあれば、その日の欄へ移るだけ） */
@@ -514,20 +553,20 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   function newMeeting(){
     var v = $('newDate').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
     var id = 'm_' + v.replace(/-/g, '');
-    if (meetIds().indexOf(id) < 0){
+    var isNew = meetIds().indexOf(id) < 0;
+    if (isNew){
       items['meta_' + id] = {id:'meta_' + id, sec:'meta', text:'', ord:0, lv:0};
       colRef.doc('meta_' + id).set(stamp({sec:'meta', ord:0, lv:0, text:''})).catch(fail);
       renderMeetings();
-      if (!listOf(id).length) addAfter(id, null, 0);
     }
-    var el = $('meetings').querySelector('[data-meet="' + id + '"]');
-    if (el) el.scrollIntoView({block:'start', behavior:'smooth'});
+    location.hash = '#log/' + id; showView(); window.scrollTo(0, 0);
+    if (isNew && !listOf(id).length) addAfter(id, null, 0);
   }
   /* 文字でコピー（LINE などに貼る用） */
   function copyText(sec, btn){
     var s = secOf(sec), lines = [s.title];
     var m = items['meta_' + sec];
-    if (s.meeting && m && m.text) lines[0] += '　' + m.text;
+    if (s.meeting && m && m.text) lines.push('概要：' + m.text);
     else if (s.meta && m && m.text) lines.push(s.meta + '：' + m.text);
     listOf(sec).forEach(function(it){
       if (!it.text && !it.time) return;
