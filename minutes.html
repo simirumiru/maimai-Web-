@@ -50,6 +50,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .row .tm:focus,.row .tx:focus{outline:0;background:var(--panel)}
 .row .tx::placeholder{color:#c3d1da}
 .row.lv0 .tx{font-weight:700}
+/* 見出し（いちばん左の行）の前は、2つ目から少しあける */
+.list > .row.lv0 ~ .row.lv0{margin-top:30px}
 .row.done .tx{color:var(--faint);text-decoration:line-through}
 .row.imp .tx{font-weight:900;color:var(--imp)}
 .row.imp::before{content:'';position:absolute;left:calc(var(--lv,0) * 20px);top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--imp)}
