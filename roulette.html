@@ -42,7 +42,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .go button{display:block;width:100%;max-width:692px;margin:0 auto;height:52px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .go button:disabled{opacity:.5;cursor:default}
 /* 抽選（Lv を選んで4枚） */
-.lvsel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.lvsel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .lvsel span{font-size:12px;font-weight:700;color:var(--dim);margin-right:2px}
 .lvb{font:inherit;font-family:'Orbitron','Noto Sans JP',sans-serif;font-size:14px;font-weight:800;min-width:54px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
 .lvb.on{background:var(--c,var(--accent));border-color:var(--c,var(--accent));color:#fff}
@@ -337,7 +337,6 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       '<div class="lvsel"><span>レベル</span>' + opts.map(function(o){
         return '<button class="lvb' + (o.id === drawLv ? ' on' : '') + '" data-lv="' + o.id + '"' + (o.c ? ' style="--c:' + o.c + '"' : '') + '>' + esc(o.t) + '</button>';
       }).join('') + '</div>' +
-      '<p class="dnote">' + (rows.length ? 'この中から ' + n + '曲' : '') + '</p>' +
       drawn.map(function(r, i){
         return '<div class="card dcard' + (r ? '' : ' blank') + '" id="c' + i + '">' + inner(i, r, false) + '</div>';
       }).join('');
