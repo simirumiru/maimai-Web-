@@ -324,7 +324,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       '<text x="50" y="66" text-anchor="middle" font-size="' + fs + '" font-weight="900" fill="' + bigFill + '" stroke="' + bigStroke + '" stroke-width="' + (max ? 3.2 : 4.5) + '" paint-order="stroke" stroke-linejoin="round"' + (max ? '' : ' textLength="66" lengthAdjust="spacingAndGlyphs"') + ' font-family="Arial Black,Arial,Helvetica,sans-serif">' + big + '</text></svg>';
   }
   function inner(i, r, spinning){
-    if (!r) return '<div class="jk"></div><div class="dm"><div class="nm" style="color:var(--faint)">' + (i + 1) + '枚目</div></div>';
+    if (!r) return '<div class="jk"></div><div class="dm"><div class="nm" style="color:var(--faint)">' + (i + 1) + '曲目</div></div>';
     return img(r.name) + '<div class="dm"><div class="top">' + lv(r.t, r.k) + mark(r) + '</div>' +
       '<div class="nm">' + esc(r.name) + '</div>' +
       (spinning ? '' : '<div class="by"><span class="byl">推薦</span><b>' + esc(r.by) + '</b>' +
