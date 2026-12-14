@@ -327,7 +327,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     return img(r.name) + '<div class="dm"><div class="top">' + lv(r.t, r.k) + mark(r) + '</div>' +
       '<div class="nm">' + esc(r.name) + '</div>' +
       (spinning ? '' : '<div class="by"><span class="byl">推薦</span><b>' + esc(r.by) + '</b>' +
-        (r.player && r.player !== r.by && r.player !== WANT ? '<span class="byp">代行 ' + esc(r.player) + '</span>' : '') + '</div>') + '</div>' +
+        (r.player && r.player !== r.by && r.player !== WANT ? '<span class="byp">プレイ ' + esc(r.player) + '</span>' : '') + '</div>') + '</div>' +
       '<div class="bz">' + (spinning ? '' : badge(r)) + '</div>';
   }
   function renderDraw(){
