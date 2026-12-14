@@ -51,8 +51,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .dcard .jk{width:132px;height:132px;border-radius:12px}
 .dcard .dm{min-width:0}
 .dcard .nm{font-size:17px}
-.dcard .bz{width:92px;height:92px;display:flex;align-items:center;justify-content:center;position:relative}
-.motto{position:absolute;top:-4px;right:-8px;font-size:11px;font-weight:900;line-height:1;color:#fff;background:#e5172f;border:2px solid #fff;border-radius:999px;padding:3px 6px;box-shadow:0 1px 3px rgba(0,0,0,.3);transform:rotate(12deg);white-space:nowrap}
+.dcard .bz{width:92px;height:92px;display:flex;align-items:center;justify-content:center}
 .bdg{width:92px;height:92px;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
 .by{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 8px;margin-top:7px}
 .byl{font-size:11px;font-weight:800;color:#fff;background:#17252f;border-radius:6px;padding:2px 0;line-height:1.4;width:44px;text-align:center}
@@ -330,7 +329,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       '<div class="nm">' + esc(r.name) + '</div>' +
       (spinning ? '' : '<div class="by"><span class="byl">推薦</span><b>' + esc(r.by) + '</b>' +
         '<span class="byl pl">プレイ</span>' + (r.player === WANT ? '<b class="pw">代行募集中</b>' : '<b>' + esc(r.player || r.by) + '</b>') + '</div>') + '</div>' +
-      '<div class="bz">' + (spinning ? '' : badge(r) + (badge(r) && parseFloat(r.score) >= 100.9 ? '<span class="motto">もっと</span>' : '')) + '</div>';
+      '<div class="bz">' + (spinning ? '' : badge(r)) + '</div>';
   }
   function renderDraw(){
     var opts = TIERS.map(function(t){ return {id:t.id, t:t.id, c:t.c}; });
