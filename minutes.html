@@ -114,6 +114,27 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .toast.on{display:flex}
 .toast button{font:inherit;font-size:13px;font-weight:700;background:transparent;border:0;color:#7fd3f7;cursor:pointer;padding:0}
 .who-on{font-size:11px;color:var(--faint);text-align:right;margin-top:4px}
+/* スマホ（指で触る画面）向け：
+   ・文字の欄は16px以上にする（iPhone は16pxより小さい欄を押すと画面を拡大してしまうため）
+   ・押す所は指で押しやすい大きさにする */
+@media (hover:none) and (pointer:coarse){
+  body{font-size:16px}
+  .row .tx,.bh .mi input,.msum,.newday input,.tf input{font-size:16px}
+  .row .tm{font-size:14px}
+  .row{gap:8px;padding-top:4px;padding-bottom:4px}
+  .row .ck{width:24px;height:24px;margin-top:2px;font-size:15px}
+  .row .mk{height:30px}
+  .row .tx{min-height:30px}
+  .row .more{width:40px;height:34px;margin:-2px -4px -2px 0;font-size:20px}
+  .tool{gap:7px}
+  .tb{font-size:14px;padding:8px 12px;border-radius:10px}
+  .tb.fin{padding:8px 18px}
+  .tf input{padding:6px 8px}
+  .add{padding:12px;font-size:15px}
+  .tabs a{padding:10px 0}
+  .toc-a{padding:8px 6px;font-size:15px}
+  .chip{font-size:12px;padding:3px 10px}
+}
 </style>
 </head>
 <body>
@@ -235,6 +256,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   function sizeAll(){ Array.prototype.forEach.call(main.querySelectorAll('.view.on .tx'), autosize); }
   window.addEventListener('hashchange', showView);
   window.addEventListener('resize', function(){ clearTimeout(sizeAll._t); sizeAll._t = setTimeout(sizeAll, 150); });
+  /* 文字の形（Noto Sans JP）が読み込まれると行の高さが少し変わるので、そのあと合わせ直す */
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ setTimeout(sizeAll, 0); });
   showView();
 
   /* 道具（選んだ行の下に1つだけ出す） */
