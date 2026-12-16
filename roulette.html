@@ -42,14 +42,26 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .go button{display:block;width:100%;max-width:692px;margin:0 auto;height:52px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .go button:disabled{opacity:.5;cursor:default}
 /* 抽選（Lv を選んで4枚） */
-.lvsel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.lvsel span{font-size:12px;font-weight:700;color:var(--dim);margin-right:2px}
-.lvb{font:inherit;font-family:'Orbitron','Noto Sans JP',sans-serif;font-size:14px;font-weight:800;min-width:54px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
-.lvb.on{background:var(--c,var(--accent));border-color:var(--c,var(--accent));color:#fff}
-.mode{display:flex;align-items:center;gap:6px;margin:-4px 0 12px}
-.mode span{font-size:13px;font-weight:700;color:var(--dim);margin-right:2px}
-.mdb{font:inherit;font-size:13px;font-weight:800;padding:7px 14px;border-radius:10px;border:1.5px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
-.mdb.on{background:#d6245c;border-color:#d6245c;color:#fff}
+/* レベル選び：maiツールと同じ「ボタン ▼ → くるくる回して決定」 */
+.lvsel{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.lvsel > span{font-size:12px;font-weight:700;color:var(--dim)}
+.lvpick{font:inherit;display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;border:2px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
+.lvpick .cr{font-size:11px;color:var(--accent)}
+.lvo{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.lvo .lv{font-size:15px;padding:2px 10px}
+.lvo small{font-size:13px;font-weight:800;color:var(--dim)}
+.mbk{position:fixed;inset:0;background:rgba(18,40,58,.38);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px}
+.mbox{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:22px;max-width:340px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.mbox .mt{font-weight:800;font-size:16px;margin-bottom:4px}
+.whs{position:relative;height:200px;margin:12px 0 18px}
+.whb{position:absolute;left:0;right:0;top:80px;height:40px;border-radius:10px;background:#e3f2f9;border:1px solid #b9dcec;pointer-events:none}
+.whc{position:relative;height:200px;overflow-y:scroll;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;outline:none;
+  -webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.whc::-webkit-scrollbar{display:none}
+.whp{height:40px}
+.whi{height:40px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;cursor:pointer}
+.mact{display:flex;justify-content:flex-end}
+.mok{font:inherit;font-size:14px;font-weight:800;border:0;border-radius:999px;padding:10px 22px;background:var(--accent);color:#fff;cursor:pointer}
 .dnote{font-size:12px;color:var(--dim);margin:0 2px 10px;min-height:1em}
 .dcard{grid-template-columns:132px minmax(0,1fr) 92px;gap:14px;cursor:default}
 .dcard .jk{width:132px;height:132px;border-radius:12px}
@@ -306,10 +318,43 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   }
   /* ---- 抽選 ---- */
   /* ---- 抽選：Lv を選んで4枚 ---- */
-  // 14.9 は3曲。14+ には「14.9 も入れる」を選べる（最初は入れない）
-  var drawLv = TIERS[0].id, with149 = false, drawn = [null, null, null, null];
+  // 14+ は「14.9抜き」と「14.9入り」の2つ。14.9 だけは3曲
+  var LVS = [['13', '13'], ['13+', '13+'], ['14', '14'], ['14+', '14+', '14.9抜き'], ['14+i', '14+', '14.9入り'], ['14.9', '14.9']];
+  var drawLv = LVS[0][0], drawn = [null, null, null, null];
   function nDraw(){ return drawLv === '14.9' ? 3 : 4; }
-  function pool(){ return rows.filter(function(r){ return r.t.id === drawLv || (drawLv === '14+' && with149 && r.t.id === '14.9'); }); }
+  function pool(){ return rows.filter(function(r){ return r.t.id === drawLv || (drawLv === '14+i' && (r.t.id === '14+' || r.t.id === '14.9')); }); }
+  function lvOpt(id){
+    var o = LVS.filter(function(x){ return x[0] === id; })[0] || LVS[0];
+    var t = TIERS.filter(function(x){ return x.id === o[1]; })[0];
+    return '<span class="lvo">' + lv(t, o[1]) + (o[2] ? '<small>' + o[2] + '</small>' : '') + '</span>';
+  }
+  // maiツールの「見る条件」と同じ、回して選ぶ形
+  function openLvWheel(){
+    var H = 40, idx = Math.max(0, LVS.map(function(x){ return x[0]; }).indexOf(drawLv)), sel = idx;
+    var bk = document.createElement('div'); bk.className = 'mbk';
+    bk.innerHTML = '<div class="mbox" role="dialog" aria-modal="true" aria-label="レベル"><div class="mt">レベル</div>' +
+      '<div class="whs"><div class="whb"></div><div class="whc" tabindex="0"><div class="whp"></div><div class="whp"></div>' +
+      LVS.map(function(x, i){ return '<div class="whi" data-i="' + i + '">' + lvOpt(x[0]) + '</div>'; }).join('') +
+      '<div class="whp"></div><div class="whp"></div></div></div><div class="mact"><button class="mok" type="button">決定</button></div></div>';
+    var col = bk.querySelector('.whc'), tm = null;
+    col.addEventListener('scroll', function(){ clearTimeout(tm); tm = setTimeout(function(){ sel = Math.max(0, Math.min(LVS.length - 1, Math.round(col.scrollTop / H))); }, 90); });
+    col.addEventListener('keydown', function(e){
+      if (e.key === 'ArrowDown'){ e.preventDefault(); col.scrollTo({top: Math.min(LVS.length - 1, sel + 1) * H}); }
+      if (e.key === 'ArrowUp'){ e.preventDefault(); col.scrollTo({top: Math.max(0, sel - 1) * H}); }
+    });
+    bk.addEventListener('click', function(e){
+      var it = e.target.closest ? e.target.closest('.whi') : null;
+      if (it){ col.scrollTo({top: +it.getAttribute('data-i') * H, behavior: 'smooth'}); return; }
+      if (e.target.classList.contains('mok')){
+        clearTimeout(tm); sel = Math.max(0, Math.min(LVS.length - 1, Math.round(col.scrollTop / H)));
+        document.body.removeChild(bk);
+        var nl = LVS[sel][0]; if (nl !== drawLv){ drawLv = nl; drawn = [null, null, null, null]; } renderDraw(); return;
+      }
+      if (e.target === bk) document.body.removeChild(bk);
+    });
+    document.body.appendChild(bk);
+    col.scrollTop = idx * H;
+  }
   // 点数調整したあとのスコア（数字）。スコアがなければ null
   function adjNum(r){ var a = adj(r) || r.score; var v = parseFloat(a); return isNaN(v) ? null : v; }
   /* つよさバッジ：調整後 100.5% 以上は赤「MAX」、100.0% 以上は金「SSS+」 */
@@ -340,13 +385,9 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       '<div class="bz">' + (spinning ? '' : badge(r)) + '</div>';
   }
   function renderDraw(){
-    var opts = TIERS.map(function(t){ return {id:t.id, t:t.id, c:t.c}; });
     var n = pool().length;
     document.getElementById('v-draw').innerHTML =
-      '<div class="lvsel"><span>レベル</span>' + opts.map(function(o){
-        return '<button class="lvb' + (o.id === drawLv ? ' on' : '') + '" data-lv="' + o.id + '"' + (o.c ? ' style="--c:' + o.c + '"' : '') + '>' + esc(o.t) + '</button>';
-      }).join('') + '</div>' +
-      (drawLv === '14+' ? '<div class="mode"><span>14.9 を</span><button class="mdb' + (with149 ? ' on' : '') + '" data-m="1">入れる</button><button class="mdb' + (with149 ? '' : ' on') + '" data-m="0">入れない</button></div>' : '') +
+      '<div class="lvsel"><span>レベル</span><button class="lvpick" type="button" id="lvpick" aria-haspopup="dialog">' + lvOpt(drawLv) + '<span class="cr" aria-hidden="true">▼</span></button></div>' +
       drawn.slice(0, nDraw()).map(function(r, i){
         return '<div class="card dcard' + (r ? '' : ' blank') + '" id="c' + i + '">' + inner(i, r, false) + '</div>';
       }).join('');
@@ -376,10 +417,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   }
   document.addEventListener('click', function(ev){
     var t = ev.target;
-    var lb = t.closest ? t.closest('[data-lv]') : null;
-    if (lb){ if (busy) return; var nl = lb.getAttribute('data-lv'); if (nl !== drawLv){ drawLv = nl; drawn = [null, null, null, null]; } renderDraw(); return; }
-    var mb = t.closest ? t.closest('[data-m]') : null;
-    if (mb){ if (busy) return; with149 = mb.getAttribute('data-m') === '1'; renderDraw(); return; }
+    var lb = t.closest ? t.closest('#lvpick') : null;
+    if (lb){ if (!busy) openLvWheel(); return; }
     if (busy) return;
     if (t.id === 'all'){
       var taken = [];
