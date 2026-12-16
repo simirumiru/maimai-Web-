@@ -46,6 +46,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .lvsel span{font-size:12px;font-weight:700;color:var(--dim);margin-right:2px}
 .lvb{font:inherit;font-family:'Orbitron','Noto Sans JP',sans-serif;font-size:14px;font-weight:800;min-width:54px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
 .lvb.on{background:var(--c,var(--accent));border-color:var(--c,var(--accent));color:#fff}
+.mode{display:flex;align-items:center;gap:6px;margin:-4px 0 12px}
+.mode span{font-size:13px;font-weight:700;color:var(--dim);margin-right:2px}
+.mdb{font:inherit;font-size:13px;font-weight:800;padding:7px 14px;border-radius:10px;border:1.5px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
+.mdb.on{background:#d6245c;border-color:#d6245c;color:#fff}
 .dnote{font-size:12px;color:var(--dim);margin:0 2px 10px;min-height:1em}
 .dcard{grid-template-columns:132px minmax(0,1fr) 92px;gap:14px;cursor:default}
 .dcard .jk{width:132px;height:132px;border-radius:12px}
@@ -138,7 +142,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   var STAFF = ['るみる', 'ちはや', 'よっしー', 'つかさ', 'ラクーン', 'まる', 'らと', 'こだまだ〜'];
   /* レベルの色は maiツールと同じ */
   var TIERS = [{id:'13', c:'#52D6FC', dk:1, lo:130, hi:135}, {id:'13+', c:'#74A7FF', lo:136, hi:139},
-               {id:'14', c:'#864FFE', lo:140, hi:145}, {id:'14+', c:'#D357FE', lo:146, hi:148}];
+               {id:'14', c:'#864FFE', lo:140, hi:145}, {id:'14+', c:'#D357FE', lo:146, hi:148},
+               {id:'14.9', c:'#d6245c', lo:149, hi:149}];  // 14.9 は推薦枠なし（推薦の欄は空）
   var rows = [], busy = 0;
 
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -185,7 +190,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   // 100.9% 以上のスコアは赤で色分け（よい悪いではなく区別のため）
   function hi(r){ return parseFloat(r.score) >= 100.9 ? ' class="hi"' : ''; }
   // 運営陣の点数設定：13 は 100.85 以上を -0.15%、13+ は 100.95 以上を -0.05%、14・14+ はそのまま
-  var ADJ = [[8500, 1500], [9500, 500], null, null];  // [これ以上なら, 引く量]（どちらも 1/10000% 単位で 100% からの差）
+  var ADJ = [[8500, 1500], [9500, 500], null, null, null];  // [これ以上なら, 引く量]（どちらも 1/10000% 単位で 100% からの差）
   function adj(r){
     var m = /^(\d+)\.(\d{1,4})/.exec(r.score); if (!m) return null;
     var v = (+m[1] - 100) * 10000 + +(m[2] + '0000').slice(0, 4), a = ADJ[TIERS.indexOf(r.t)];
@@ -201,6 +206,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       : '<b class="adj ' + h.trim() + '"><span class="raw">' + esc(r.score) + '</span><span class="ar">↓</span>' + esc(a) + '</b>';
   }
   function who(r){
+    if (!r.by) return 'プレイ ' + esc(r.player || '');
     if (r.player === WANT) return '推薦 ' + esc(r.by) + '・<span class="want">代行希望（募集中）</span>';
     return '推薦 ' + esc(r.by) + (r.player && r.player !== r.by ? '・<span class="dai">代行 ' + esc(r.player) + '</span>' : '');
   }
@@ -259,7 +265,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   });
   function renderProxy(){
     var want = rows.filter(function(r){ return r.player === WANT && !r.score; });
-    var got = rows.filter(function(r){ return r.player && r.player !== WANT && r.player !== r.by; });
+    var got = rows.filter(function(r){ return r.by && r.player && r.player !== WANT && r.player !== r.by; });
     var box = function(title, c, rs, right, none){
       return '<div class="tier" style="--c:' + c + '"><div class="th"><b>' + title + '</b><span class="n">' + rs.length + '曲</span></div>' +
         (rs.length ? rs.map(function(r){ return proxyRow(r, right(r)); }).join('') : '<div class="it"><div></div><div class="meta">' + none + '</div></div>') + '</div>';
@@ -300,8 +306,10 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   }
   /* ---- 抽選 ---- */
   /* ---- 抽選：Lv を選んで4枚 ---- */
-  var N_DRAW = 4, drawLv = TIERS[0].id, drawn = [null, null, null, null];
-  function pool(){ return rows.filter(function(r){ return r.t.id === drawLv; }); }
+  // 14.9 は3曲。14+ には「14.9 も入れる」を選べる（最初は入れない）
+  var drawLv = TIERS[0].id, with149 = false, drawn = [null, null, null, null];
+  function nDraw(){ return drawLv === '14.9' ? 3 : 4; }
+  function pool(){ return rows.filter(function(r){ return r.t.id === drawLv || (drawLv === '14+' && with149 && r.t.id === '14.9'); }); }
   // 点数調整したあとのスコア（数字）。スコアがなければ null
   function adjNum(r){ var a = adj(r) || r.score; var v = parseFloat(a); return isNaN(v) ? null : v; }
   /* つよさバッジ：調整後 100.5% 以上は赤「MAX」、100.0% 以上は金「SSS+」 */
@@ -327,7 +335,7 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     if (!r) return '<div class="jk"></div><div class="dm"><div class="nm" style="color:var(--faint)">' + (i + 1) + '曲目</div></div>';
     return img(r.name) + '<div class="dm"><div class="top">' + lv(r.t, r.k) + mark(r) + '</div>' +
       '<div class="nm">' + esc(r.name) + '</div>' +
-      (spinning ? '' : '<div class="by"><span class="byl">推薦</span><b>' + esc(r.by) + '</b>' +
+      (spinning ? '' : '<div class="by">' + (r.by ? '<span class="byl">推薦</span><b>' + esc(r.by) + '</b>' : '') +
         '<span class="byl pl">プレイ</span>' + (r.player === WANT ? '<b class="pw">代行募集中</b>' : '<b>' + esc(r.player || r.by) + '</b>') + '</div>') + '</div>' +
       '<div class="bz">' + (spinning ? '' : badge(r)) + '</div>';
   }
@@ -338,7 +346,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
       '<div class="lvsel"><span>レベル</span>' + opts.map(function(o){
         return '<button class="lvb' + (o.id === drawLv ? ' on' : '') + '" data-lv="' + o.id + '"' + (o.c ? ' style="--c:' + o.c + '"' : '') + '>' + esc(o.t) + '</button>';
       }).join('') + '</div>' +
-      drawn.map(function(r, i){
+      (drawLv === '14+' ? '<div class="mode"><span>14.9 を</span><button class="mdb' + (with149 ? ' on' : '') + '" data-m="1">入れる</button><button class="mdb' + (with149 ? '' : ' on') + '" data-m="0">入れない</button></div>' : '') +
+      drawn.slice(0, nDraw()).map(function(r, i){
         return '<div class="card dcard' + (r ? '' : ' blank') + '" id="c' + i + '">' + inner(i, r, false) + '</div>';
       }).join('');
     document.getElementById('all').disabled = busy > 0 || n === 0;
@@ -368,11 +377,13 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
   document.addEventListener('click', function(ev){
     var t = ev.target;
     var lb = t.closest ? t.closest('[data-lv]') : null;
-    if (lb){ if (busy) return; drawLv = lb.getAttribute('data-lv'); renderDraw(); return; }
+    if (lb){ if (busy) return; var nl = lb.getAttribute('data-lv'); if (nl !== drawLv){ drawLv = nl; drawn = [null, null, null, null]; } renderDraw(); return; }
+    var mb = t.closest ? t.closest('[data-m]') : null;
+    if (mb){ if (busy) return; with149 = mb.getAttribute('data-m') === '1'; renderDraw(); return; }
     if (busy) return;
     if (t.id === 'all'){
       var taken = [];
-      for (var i = 0; i < N_DRAW; i++){ var f = pickFor(i, taken); taken.push(f); spin(i, i * 220, f); }
+      for (var i = 0; i < nDraw(); i++){ var f = pickFor(i, taken); taken.push(f); spin(i, i * 220, f); }
     }
   });
 
@@ -401,7 +412,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     rows.forEach(function(r, i){ r.i = i; });
     rows.sort(function(a, b){ return a.k10 - b.k10 || rank(a) - rank(b) || a.i - b.i; });
     var done = rows.filter(function(r){ return r.score; }).length;
-    document.getElementById('status').textContent = '推薦 ' + rows.length + '曲・スコア記録 ' + done + '曲';
+    var n149 = rows.filter(function(r){ return !r.by; }).length;
+    document.getElementById('status').textContent = '推薦 ' + (rows.length - n149) + '曲' + (n149 ? '・14.9 ' + n149 + '曲' : '') + '・スコア記録 ' + done + '曲';
     renderList(); renderStaff(); renderProxy(); renderDraw();
   }).catch(function(){
     document.getElementById('status').textContent = 'スプレッドシートを読み込めませんでした';
