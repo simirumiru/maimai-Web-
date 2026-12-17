@@ -1,0 +1,732 @@
+/* maimai 手元動画エディタ
+   ・文字の加工は固定（白い文字 / すぐ外に明るい光 / 外側に濃い光 / 内側のふちに淡い色）。変えられるのは色だけ。
+   ・フォントは源ノ明朝 Heavy と同じ字形の Noto Serif JP（900）。
+   ・動画は端末の中だけで処理する（WebCodecs + mp4box.js + mp4-muxer）。 */
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+var FONT = '"Noto Serif JP"';
+var KEY = 'handcam_v1';
+
+// ------------------------------------------------------------ 設定
+var DEF_LAYOUT = { margin: 64, textTop: 26, textSize: 31, lineGap: 38, jSize: 338, jTop: 227, jX: 0, pSize: 38, pBottom: 26 };
+var LAYOUT_UI = [
+  ['margin', '端からの距離', 0, 240, 1], ['textTop', '文字の上の位置', 0, 300, 1], ['textSize', '文字の大きさ', 14, 64, 1],
+  ['lineGap', '行の間隔', 18, 90, 1], ['jSize', '楽曲画像の大きさ', 80, 560, 2], ['jTop', '楽曲画像の上下', 0, 620, 1],
+  ['jX', '楽曲画像の横ずらし', -240, 240, 1], ['pSize', 'Player の大きさ', 14, 80, 1], ['pBottom', 'Player の下からの位置', 0, 400, 1]
+];
+var GROUPS = [['text', '曲名など'], ['jacket', '楽曲画像'], ['player', 'Player']];
+var COLOR_UI = [['fill', '文字', '文字そのものの色'], ['near', '内側の光', '文字のすぐ外の明るい光'], ['edge', 'ふち', '文字の内側のふち'], ['glow', '外側の光', '外に広がる濃い光']];
+
+var S = load() || {};
+S.title = S.title || ''; S.artist = S.artist || ''; S.level = S.level || ''; S.player = S.player || '';
+S.layout = Object.assign({}, DEF_LAYOUT, S.layout || {});
+S.side = S.side || 'auto';
+S.colors = S.colors || null;  // null = 楽曲画像から自動
+S.preset = S.preset || 'auto';
+S.off = S.off || { text: { i: 0, o: 0 }, jacket: { i: 0, o: 0 }, player: { i: 0, o: 0 } };
+S.res = S.res || '1080'; S.rate = S.rate || '8';
+// 動画ごとに変わるもの（保存しない）
+var T = { cutStart: 0, tIn: 1, tOut: 10, cutEnd: 10, fade: 1.5 };
+var A = null;        // 自動検出の結果
+var media = null;    // 読み込んだ動画の中身（mp4box）
+var videoFile = null, jacketImg = null, autoPal = null;
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ title: S.title, artist: S.artist, level: S.level, player: S.player, layout: S.layout, side: S.side,
+    colors: S.colors, preset: S.preset, off: S.off, res: S.res, rate: S.rate })); } catch (e) {}
+}
+function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+
+// ------------------------------------------------------------ 色
+function hsv2rgb(h, s, v) {
+  h = ((h % 360) + 360) % 360 / 60; var i = Math.floor(h), f = h - i, p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+  var r = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i % 6];
+  return [Math.round(r[0] * 255), Math.round(r[1] * 255), Math.round(r[2] * 255)];
+}
+function hex(c) { return '#' + c.map(function (v) { return ('0' + Math.max(0, Math.min(255, v | 0)).toString(16)).slice(-2); }).join(''); }
+function rgb(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+function palFromHue(h1) {
+  return { fill: [255, 254, 248], near: hsv2rgb(h1 + 13, 0.53, 1), edge: hsv2rgb(h1 + 13, 0.37, 1), glow: hsv2rgb(h1, 0.87, 0.94) };
+}
+function toColorState(p) {
+  var o = {}; ['fill', 'near', 'edge', 'glow'].forEach(function (k) { o[k] = { a: hex(p[k]), g: false, b: hex(p[k]) }; }); return o;
+}
+var PRESETS = [
+  ['auto', '楽曲画像から', null],
+  ['redblack', '赤黒い', { fill: [255, 250, 250], near: [205, 30, 42], edge: [230, 120, 125], glow: [95, 0, 12] }],
+  ['orange', 'オレンジ', palFromHue(25)],
+  ['gold', '金', palFromHue(40)],
+  ['green', '緑', palFromHue(130)],
+  ['blue', '青', palFromHue(210)],
+  ['purple', '紫', palFromHue(275)],
+  ['pink', 'ピンク', palFromHue(330)]
+];
+// 楽曲画像で鮮やかな色が多い色相を取る（Python 版と同じ考え方）
+function jacketHue(img) {
+  var c = document.createElement('canvas'); c.width = c.height = 160;
+  var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 160, 160);
+  var d = x.getImageData(0, 0, 160, 160).data, hsv = [], i;
+  for (i = 0; i < d.length; i += 4) hsv.push(cvHSV(d[i], d[i + 1], d[i + 2]));
+  function hist(minS) {
+    var h = new Array(36).fill(0), n = 0;
+    hsv.forEach(function (p) { if (p[1] > minS && p[2] > (minS === 110 ? 110 : 0)) { h[Math.floor(p[0] * 2 / 10) % 36]++; n++; } });
+    return [h, n];
+  }
+  var r = hist(110); if (r[1] < 200) r = hist(60);
+  var h = r[0], sm = h.map(function (v, k) { return v + 0.5 * h[(k + 35) % 36] + 0.5 * h[(k + 1) % 36]; });
+  var b = 0; sm.forEach(function (v, k) { if (v > sm[b]) b = k; });
+  return b * 10 + 5;
+}
+function curPal() {
+  var cs = S.colors || (autoPal ? toColorState(autoPal) : toColorState(palFromHue(25)));
+  var o = {}; Object.keys(cs).forEach(function (k) { o[k] = { a: rgb(cs[k].a), b: cs[k].g ? rgb(cs[k].b) : rgb(cs[k].a) }; }); return o;
+}
+
+// ------------------------------------------------------------ 画素の処理
+function cvHSV(r, g, b) { // OpenCV の 8bit HSV と同じ尺度（H 0-180, S/V 0-255）
+  var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+  if (d) { if (mx === r) h = 60 * (g - b) / d; else if (mx === g) h = 120 + 60 * (b - r) / d; else h = 240 + 60 * (r - g) / d; if (h < 0) h += 360; }
+  return [h / 2, mx ? 255 * d / mx : 0, mx];
+}
+function boxes(sigma, n) {
+  var wI = Math.floor(Math.sqrt(12 * sigma * sigma / n + 1)); if (wI % 2 === 0) wI--; var wu = wI + 2;
+  var m = Math.round((12 * sigma * sigma - n * wI * wI - 4 * n * wI - 3 * n) / (-4 * wI - 4)), s = [];
+  for (var i = 0; i < n; i++) s.push(i < m ? wI : wu); return s;
+}
+function boxH(src, dst, w, h, r) {
+  var iarr = 1 / (r + r + 1);
+  for (var y = 0; y < h; y++) {
+    var ti = y * w, li = ti, ri = ti + r, fv = src[ti], lv = src[ti + w - 1], val = (r + 1) * fv, j;
+    for (j = 0; j < r; j++) val += src[ti + Math.min(j, w - 1)];
+    for (j = 0; j <= r; j++) { val += src[Math.min(ri++, ti + w - 1)] - fv; dst[ti++] = val * iarr; }
+    for (j = r + 1; j < w - r; j++) { val += src[ri++] - src[li++]; dst[ti++] = val * iarr; }
+    for (j = w - r; j < w; j++) { val += lv - src[li++]; dst[ti++] = val * iarr; }
+  }
+}
+function boxV(src, dst, w, h, r) {
+  var iarr = 1 / (r + r + 1);
+  for (var x = 0; x < w; x++) {
+    var ti = x, li = ti, ri = ti + r * w, fv = src[ti], lv = src[ti + w * (h - 1)], val = (r + 1) * fv, j;
+    for (j = 0; j < r; j++) val += src[ti + Math.min(j, h - 1) * w];
+    var last = x + w * (h - 1);
+    for (j = 0; j <= r; j++) { val += src[Math.min(ri, last)] - fv; ri += w; dst[ti] = val * iarr; ti += w; }
+    for (j = r + 1; j < h - r; j++) { val += src[ri] - src[li]; ri += w; li += w; dst[ti] = val * iarr; ti += w; }
+    for (j = h - r; j < h; j++) { val += lv - src[li]; li += w; dst[ti] = val * iarr; ti += w; }
+  }
+}
+function blur(a, w, h, sigma) { // ガウスぼかし（箱ぼかし3回）
+  if (sigma < 0.3) return a.slice();
+  var bx = boxes(sigma, 3), t = new Float32Array(a.length), o = a.slice();
+  for (var i = 0; i < 3; i++) { var r = (bx[i] - 1) / 2; boxH(o, t, w, h, r); boxV(t, o, w, h, r); }
+  return o;
+}
+function erode3(a, w, h) {
+  var o = new Float32Array(a.length);
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var m = 255;
+    for (var dy = -1; dy <= 1; dy++) { var yy = y + dy; if (yy < 0 || yy >= h) { m = 0; continue; }
+      for (var dx = -1; dx <= 1; dx++) { var xx = x + dx; var v = (xx < 0 || xx >= w) ? 0 : a[yy * w + xx]; if (v < m) m = v; } }
+    o[y * w + x] = m;
+  }
+  return o;
+}
+
+// ------------------------------------------------------------ 文字の層（Python 版と同じ重ね方）
+function fontStr(px) { return '900 ' + px + 'px ' + FONT; }
+function measure(txt, px) {
+  var c = measure.c || (measure.c = document.createElement('canvas').getContext('2d'));
+  c.font = fontStr(px); var m = c.measureText(txt);
+  var asc = m.fontBoundingBoxAscent || px * 1.151, desc = m.fontBoundingBoxDescent || px * 0.286;
+  return { w: m.width, asc: asc, desc: desc, top: m.actualBoundingBoxAscent, bot: m.actualBoundingBoxDescent };
+}
+function textLayer(txt, px, s, pal) {
+  var pad = Math.floor(24 * s), m = measure(txt, px);
+  var gt = Math.floor(m.asc - m.top) - 1, gb = Math.ceil(m.asc + m.bot) + 1;
+  var w = Math.ceil(m.w) + pad * 2, h = (gb - gt) + pad * 2, ox = pad, oy = pad - gt, n = w * h;
+  var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  var cx = cv.getContext('2d', { willReadFrequently: true });
+  function mask(sw) {
+    cx.clearRect(0, 0, w, h); cx.font = fontStr(px); cx.textBaseline = 'alphabetic'; cx.fillStyle = '#fff'; cx.strokeStyle = '#fff';
+    if (sw) { cx.lineWidth = sw * 2; cx.lineJoin = 'round'; cx.strokeText(txt, ox, oy + m.asc); }
+    cx.fillText(txt, ox, oy + m.asc);
+    var d = cx.getImageData(0, 0, w, h).data, a = new Float32Array(n);
+    for (var i = 0; i < n; i++) a[i] = d[i * 4 + 3]; return a;
+  }
+  var glowA = blur(mask(Math.round(3 * s)), w, h, 5 * s), nearA = blur(mask(Math.max(1, Math.round(s))), w, h, 1.6 * s), fillA = mask(0);
+  var er = blur(erode3(fillA, w, h), w, h, 1.2 * s);
+  var R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), AL = new Float32Array(n);
+  function over(col, alpha, mul) {
+    for (var y = 0; y < h; y++) {
+      var t = Math.max(0, Math.min(1, (y - pad) / Math.max(1, h - 2 * pad)));
+      var cr = col.a[0] + (col.b[0] - col.a[0]) * t, cg = col.a[1] + (col.b[1] - col.a[1]) * t, cb = col.a[2] + (col.b[2] - col.a[2]) * t;
+      for (var x = 0; x < w; x++) {
+        var i = y * w + x, sa = Math.min(255, Math.floor(alpha(i) * mul)) / 255; if (sa <= 0) continue;
+        var da = AL[i], oa = sa + da * (1 - sa);
+        R[i] = (cr * sa + R[i] * da * (1 - sa)) / oa; G[i] = (cg * sa + G[i] * da * (1 - sa)) / oa; B[i] = (cb * sa + B[i] * da * (1 - sa)) / oa; AL[i] = oa;
+      }
+    }
+  }
+  over(pal.glow, function (i) { return glowA[i]; }, 1.25);
+  over(pal.near, function (i) { return nearA[i]; }, 1.3);
+  over(pal.fill, function (i) { return fillA[i]; }, 1);
+  over(pal.edge, function (i) { return Math.max(0, fillA[i] - er[i]); }, 0.45);
+  var img = cx.createImageData(w, h), d = img.data;
+  for (var i = 0; i < n; i++) { d[i * 4] = R[i]; d[i * 4 + 1] = G[i]; d[i * 4 + 2] = B[i]; d[i * 4 + 3] = Math.round(AL[i] * 255); }
+  cx.putImageData(img, 0, 0);
+  return { cv: cv, ox: ox, oy: oy, tw: m.w, asc: m.asc };
+}
+function jacketLayer(img, size, s) {
+  var bd = Math.max(2, Math.round(2.5 * s)), pad = Math.floor(22 * s), W = size + bd * 2 + pad * 2;
+  var cv = document.createElement('canvas'); cv.width = cv.height = W;
+  var cx = cv.getContext('2d', { willReadFrequently: true });
+  var x0 = pad, y0 = pad, x1 = pad + size + bd * 2 - 1;
+  cx.fillStyle = 'rgba(0,0,0,' + (160 / 255) + ')'; cx.fillRect(x0 + 3 * s, y0 + 4 * s, x1 - x0 + 1, x1 - y0 + 1);
+  var d = cx.getImageData(0, 0, W, W), a = new Float32Array(W * W), i;
+  for (i = 0; i < W * W; i++) a[i] = d.data[i * 4 + 3];
+  a = blur(a, W, W, 7 * s);
+  for (i = 0; i < W * W; i++) { d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = 0; d.data[i * 4 + 3] = a[i]; }
+  cx.putImageData(d, 0, 0);
+  cx.fillStyle = '#fff'; cx.fillRect(x0, y0, x1 - x0 + 1, x1 - y0 + 1);
+  cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+  drawScaled(cx, img, pad + bd, pad + bd, size);
+  return { cv: cv, pad: pad };
+}
+function drawScaled(cx, img, x, y, size) { // 大きく縮めるときは段階的に縮めてきれいにする
+  var src = img, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  while (w > size * 2) {
+    var t = document.createElement('canvas'); t.width = Math.round(w / 2); t.height = Math.round(h / 2);
+    var tx = t.getContext('2d'); tx.imageSmoothingQuality = 'high'; tx.drawImage(src, 0, 0, t.width, t.height); src = t; w = t.width; h = t.height;
+  }
+  cx.drawImage(src, x, y, size, size);
+}
+
+// ------------------------------------------------------------ 配置
+function sideNow() { return S.side === 'auto' ? (A ? A.side : 'left') : S.side; }
+function buildElements(W, H) {
+  var s = H / 720, L = S.layout, pal = curPal(), side = sideNow(), els = [];
+  var freeW = A ? (side === 'left' ? A.freeL : A.freeR) * W : W * 0.47;
+  var margin = Math.round(L.margin * s), maxw = freeW - margin - Math.round(16 * s);
+  var rows = [S.title, S.artist, S.level ? 'Lv.' + S.level : ''].map(function (t, i) { return { t: t, d: i * 0.04 }; }).filter(function (r) { return r.t; });
+  var k = 1;
+  for (var it = 0; it < 30; it++) {
+    var mw = 0; rows.forEach(function (r) { mw = Math.max(mw, measure(r.t, Math.round(L.textSize * s * k)).w); });
+    if (mw <= maxw || k < 0.5) break; k *= 0.95;
+  }
+  var y = Math.round(L.textTop * s);
+  [S.title, S.artist, S.level ? 'Lv.' + S.level : ''].forEach(function (t, i) {
+    if (t) {
+      var ly = textLayer(t, Math.round(L.textSize * s * k), s, pal);
+      var x = side === 'left' ? margin : W - margin - ly.tw;
+      els.push({ cv: ly.cv, x: Math.round(x - ly.ox), y: Math.round(y - ly.oy), delay: i * 0.04, g: 'text' });
+    }
+    y += Math.round(L.lineGap * s * k);
+  });
+  if (jacketImg) {
+    var js = Math.max(10, Math.round(L.jSize * s)), jl = jacketLayer(jacketImg, js, s);
+    var jx = side === 'left' ? margin + Math.round(L.jX * s) : W - margin - js - Math.round(L.jX * s);
+    els.push({ cv: jl.cv, x: jx - jl.pad, y: Math.round(L.jTop * s) - jl.pad, delay: 0.10, g: 'jacket' });
+  }
+  if (S.player) {
+    var pt = 'Player: ' + S.player, pl = textLayer(pt, Math.round(L.pSize * s), s, pal);
+    var px = side === 'left' ? margin : W - margin - pl.tw, base = H - Math.round(L.pBottom * s);
+    els.push({ cv: pl.cv, x: Math.round(px - pl.ox), y: Math.round(base - pl.asc - pl.oy), delay: 0.15, g: 'player' });
+  }
+  return { els: els, side: side, W: W, H: H };
+}
+var IN_D = 0.5, OUT_D = 0.45;
+function easeOut(t) { t = Math.min(Math.max(t, 0), 1); return 1 - Math.pow(1 - t, 3); }
+function easeIn(t) { t = Math.min(Math.max(t, 0), 1); return t * t * t; }
+function drawOverlay(cx, L, t, ox, oy) {
+  ox = ox || 0; oy = oy || 0;
+  L.els.forEach(function (e) {
+    var o = S.off[e.g] || { i: 0, o: 0 };
+    var inS = T.tIn + e.delay + (+o.i || 0), outE = T.tOut + (+o.o || 0) - e.delay, outS = outE - OUT_D;
+    if (t < inS || t > outE) return;
+    var dist = L.side === 'left' ? e.x + e.cv.width + 40 : L.W - e.x + 40, sg = L.side === 'left' ? -1 : 1, dx, al;
+    if (t < outS) { var p = easeOut((t - inS) / IN_D); dx = sg * dist * (1 - p); al = Math.min(1, (t - inS) / (IN_D * 0.6)); }
+    else { var q = easeIn((t - outS) / OUT_D); dx = sg * dist * q; al = 1 - Math.max(0, q - 0.5) * 2; }
+    if (al <= 0.003) return;
+    cx.globalAlpha = al; cx.drawImage(e.cv, ox + Math.round(e.x + dx), oy + e.y); cx.globalAlpha = 1;
+  });
+}
+function fadeAmount(t) { var r = t - T.cutStart; if (r >= T.fade) return 1; if (r <= 0) return 0; var k = r / T.fade; return k * k * (3 - 2 * k); }
+
+// ------------------------------------------------------------ プレビュー
+var vid = $('vid'), ov = $('ov'), octx = ov.getContext('2d'), PV = null, pvDirty = true, pvBusy = false;
+function contentRect() {
+  var r = $('stage').getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  var vw = vid.videoWidth || 16, vh = vid.videoHeight || 9, sc = Math.min(r.width / vw, r.height / vh);
+  var w = vw * sc, h = vh * sc;
+  return { cw: Math.round(r.width * dpr), ch: Math.round(r.height * dpr), x: Math.round((r.width - w) / 2 * dpr), y: Math.round((r.height - h) / 2 * dpr), w: Math.round(w * dpr), h: Math.round(h * dpr) };
+}
+function rebuildPreview() {
+  pvDirty = true;
+}
+function ensurePreview() {
+  if (!pvDirty || pvBusy) return;
+  pvDirty = false; pvBusy = true;
+  var r = contentRect();
+  fontsReady().then(function () { PV = { r: r, L: buildElements(r.w, r.h) }; pvBusy = false; }).catch(function () { pvBusy = false; });
+}
+function tick() {
+  ensurePreview();
+  var r = contentRect();
+  if (ov.width !== r.cw || ov.height !== r.ch) { ov.width = r.cw; ov.height = r.ch; pvDirty = true; }
+  octx.clearRect(0, 0, ov.width, ov.height);
+  if (videoFile && PV && PV.r.w === r.w) {
+    var t = vid.currentTime || 0;
+    drawOverlay(octx, PV.L, t, r.x, r.y);
+    var f = fadeAmount(t);
+    if (f < 1) { octx.fillStyle = 'rgba(0,0,0,' + (1 - f) + ')'; octx.fillRect(r.x, r.y, r.w, r.h); }
+    if (t < T.cutStart - 0.02 || t > T.cutEnd + 0.02) {
+      octx.fillStyle = 'rgba(20,30,24,.55)'; octx.fillRect(r.x, r.y, r.w, r.h);
+      octx.fillStyle = '#fff'; octx.font = '700 ' + Math.round(13 * (window.devicePixelRatio || 1)) + 'px "Noto Sans JP",sans-serif'; octx.textAlign = 'center';
+      octx.fillText('ここは書き出されません', r.x + r.w / 2, r.y + r.h / 2); octx.textAlign = 'left';
+    }
+    if (!seeking) $('seek').value = vid.duration ? t / vid.duration : 0;
+    $('tcode').textContent = fmt(t);
+  }
+  requestAnimationFrame(tick);
+}
+var seeking = false;
+function fmt(t) { t = Math.max(0, t || 0); var m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); }
+var fontP = null, fontText = '';
+function fontsReady() {
+  var txt = [S.title, S.artist, 'Lv.' + S.level, 'Player: ' + S.player, '0123456789'].join('');
+  if (fontP && txt === fontText) return fontP;
+  fontText = txt;
+  fontP = (document.fonts && document.fonts.load) ? document.fonts.load(fontStr(40), txt).then(function () { return document.fonts.ready; }) : Promise.resolve();
+  return fontP;
+}
+
+// ------------------------------------------------------------ 画面の部品
+function el(tag, attrs, kids) {
+  var e = document.createElement(tag); attrs = attrs || {};
+  Object.keys(attrs).forEach(function (k) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'html') e.innerHTML = attrs[k]; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]); else e.setAttribute(k, attrs[k]); });
+  (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+var TIMING_UI = [['cutStart', '動画の始まり', 'ここから書き出す'], ['tIn', '情報が入り始める', '最初のノーツを処理した瞬間の少し前'],
+  ['tOut', '情報が消え終わる', 'APマークが出る1秒前'], ['cutEnd', '動画の終わり', 'ここまで書き出す'], ['fade', '明るくなる長さ', '最初に暗いところから明るくなる秒数']];
+function buildTiming() {
+  var box = $('timing'); box.innerHTML = '';
+  TIMING_UI.forEach(function (d) {
+    var k = d[0], inp = el('input', { type: 'number', step: '0.01', inputmode: 'decimal', id: 'tm_' + k });
+    inp.value = T[k].toFixed(2);
+    inp.addEventListener('change', function () { var v = parseFloat(inp.value); if (!isNaN(v)) { T[k] = Math.max(0, v); inp.value = T[k].toFixed(2); } });
+    var bt = el('div', { class: 'bt' });
+    if (k !== 'fade') {
+      bt.appendChild(el('button', { class: 'btn sm', text: '今', onclick: function () { T[k] = +vid.currentTime.toFixed(2); inp.value = T[k].toFixed(2); } }));
+      bt.appendChild(el('button', { class: 'btn sm', text: '▶', onclick: function () { jump(k === 'tOut' ? T[k] - 1.5 : T[k]); } }));
+    }
+    box.appendChild(el('div', { class: 'tm' }, [el('label', { html: d[1] + '<small>' + d[2] + '</small>' }), inp, bt]));
+  });
+  var ob = $('offsets'); ob.innerHTML = '';
+  GROUPS.forEach(function (g) {
+    var mk = function (w) {
+      var i = el('input', { type: 'number', step: '0.1', inputmode: 'decimal' }); i.value = S.off[g[0]][w];
+      i.addEventListener('change', function () { S.off[g[0]][w] = parseFloat(i.value) || 0; save(); }); return i;
+    };
+    ob.appendChild(el('div', { class: 'of' }, [el('label', { text: g[1] }), el('span', { text: '出る' }), mk('i'), el('span', { text: '消える' }), mk('o')]));
+  });
+}
+function refreshTiming() { TIMING_UI.forEach(function (d) { var i = $('tm_' + d[0]); if (i) i.value = T[d[0]].toFixed(2); }); }
+function buildLayout() {
+  var box = $('layout'); box.innerHTML = '';
+  LAYOUT_UI.forEach(function (d) {
+    var k = d[0], r = el('input', { type: 'range', min: d[2], max: d[3], step: d[4] }), o = el('output', { text: S.layout[k] });
+    r.value = S.layout[k];
+    r.addEventListener('input', function () { S.layout[k] = +r.value; o.textContent = r.value; rebuildPreview(); save(); });
+    box.appendChild(el('div', { class: 'sl' }, [el('span', { text: d[1] }), r, o]));
+  });
+  Array.prototype.forEach.call($('sideSeg').children, function (b) { b.classList.toggle('on', b.dataset.v === S.side); });
+}
+function buildColors() {
+  var pb = $('presets'); pb.innerHTML = '';
+  PRESETS.forEach(function (p) {
+    var pal = p[2] || autoPal || palFromHue(25);
+    var b = el('button', { class: 'chip' + (S.preset === p[0] ? ' on' : ''), style: S.preset === p[0] ? 'border-color:var(--accent);color:var(--accent)' : '' },
+      [el('i', { style: 'background:radial-gradient(circle,' + hex(pal.fill) + ' 30%,' + hex(pal.near) + ' 55%,' + hex(pal.glow) + ' 80%)' }), p[1]]);
+    b.onclick = function () { S.preset = p[0]; S.colors = p[2] ? toColorState(p[2]) : null; buildColors(); rebuildPreview(); save(); };
+    pb.appendChild(b);
+  });
+  var cs = S.colors || toColorState(autoPal || palFromHue(25)), box = $('colors'); box.innerHTML = '';
+  COLOR_UI.forEach(function (d) {
+    var k = d[0], c = cs[k];
+    var a = el('input', { type: 'color' }); a.value = c.a;
+    var b = el('input', { type: 'color' }); b.value = c.b;
+    var g = el('input', { type: 'checkbox' }); g.checked = !!c.g;
+    var swb = el('span', { class: 'sw' + (c.g ? '' : ' off') }, [b]);
+    function upd() {
+      if (!S.colors) S.colors = JSON.parse(JSON.stringify(cs));
+      S.colors[k] = { a: a.value, g: g.checked, b: b.value }; S.preset = 'custom';
+      swb.className = 'sw' + (g.checked ? '' : ' off');
+      Array.prototype.forEach.call($('presets').children, function (x) { x.style.cssText = ''; });
+      rebuildPreview(); save();
+    }
+    a.addEventListener('input', upd); b.addEventListener('input', upd); g.addEventListener('change', upd);
+    box.appendChild(el('div', { class: 'cl' }, [el('span', { html: d[1] + '<small>' + d[2] + '</small>' }), el('span', { class: 'sw' }, [a]),
+      el('label', { class: 'gchk' }, [g, 'グラデ']), swb]));
+  });
+}
+function jump(t) { vid.currentTime = Math.max(0, Math.min(vid.duration || 0, t)); }
+
+// ------------------------------------------------------------ 入力
+['title', 'artist', 'level', 'player'].forEach(function (k) {
+  var i = $('t' + k[0].toUpperCase() + k.slice(1)); i.value = S[k];
+  i.addEventListener('input', function () { S[k] = i.value.trim(); rebuildPreview(); save(); });
+});
+$('sideSeg').addEventListener('click', function (e) { var v = e.target.dataset && e.target.dataset.v; if (!v) return; S.side = v; buildLayout(); rebuildPreview(); save(); });
+$('bResetLayout').onclick = function () { S.layout = Object.assign({}, DEF_LAYOUT); S.side = 'auto'; buildLayout(); rebuildPreview(); save(); };
+$('oRes').value = S.res; $('oRate').value = S.rate;
+$('oRes').onchange = function () { S.res = this.value; save(); };
+$('oRate').onchange = function () { S.rate = this.value; save(); };
+$('inVideo').addEventListener('change', function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  videoFile = f; media = null; A = null; $('found').className = 'found';
+  vid.src = URL.createObjectURL(f); $('ph').hidden = true;
+  $('fVideo').classList.add('ok'); $('fVideo').querySelector('small').textContent = f.name;
+  vid.onloadedmetadata = function () {
+    var d = vid.duration || 10;
+    T = { cutStart: 0, tIn: Math.min(1, d), tOut: Math.max(0, d - 1), cutEnd: d, fade: 1.5 };
+    refreshTiming(); rebuildPreview(); updateButtons();
+  };
+});
+$('inJacket').addEventListener('change', function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  var img = new Image();
+  img.onload = function () {
+    jacketImg = img; autoPal = palFromHue(jacketHue(img));
+    var ic = $('fJacket').querySelector('.ic'); ic.innerHTML = ''; ic.appendChild(el('img', { src: img.src }));
+    $('fJacket').classList.add('ok'); $('fJacket').querySelector('small').textContent = f.name;
+    buildColors(); rebuildPreview(); updateButtons();
+  };
+  img.src = URL.createObjectURL(f);
+});
+$('bPlay').onclick = function () { if (vid.paused) vid.play(); else vid.pause(); };
+vid.addEventListener('play', function () { $('bPlay').textContent = '❚❚'; });
+vid.addEventListener('pause', function () { $('bPlay').textContent = '▶'; });
+$('seek').addEventListener('input', function () { seeking = true; if (vid.duration) vid.currentTime = this.value * vid.duration; });
+$('seek').addEventListener('change', function () { seeking = false; });
+Array.prototype.forEach.call(document.querySelectorAll('[data-step]'), function (b) {
+  b.onclick = function () { vid.pause(); jump((vid.currentTime || 0) + parseFloat(b.dataset.step)); };
+});
+window.addEventListener('resize', rebuildPreview);
+var canCodec = typeof VideoDecoder !== 'undefined' && typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
+if (!canCodec) $('noCodec').hidden = false;
+function updateButtons() { $('bDetect').disabled = !videoFile || !canCodec; $('bExport').disabled = !videoFile || !canCodec; }
+
+// ------------------------------------------------------------ 動画の読み込み（mp4box）
+function demux(file) {
+  if (media && media.file === file) return Promise.resolve(media);
+  return file.arrayBuffer().then(function (buf) {
+    return new Promise(function (res, rej) {
+      var mp4 = MP4Box.createFile(), out = { file: file, v: null, a: null, vs: [], as: [] };
+      mp4.onError = function (e) { rej(new Error('動画を読めませんでした（mp4 / mov を使ってください）')); };
+      mp4.onReady = function (info) {
+        var vt = info.videoTracks[0], at = info.audioTracks[0];
+        if (!vt) { rej(new Error('映像が見つかりませんでした')); return; }
+        out.v = { id: vt.id, codec: vt.codec, w: vt.video.width, h: vt.video.height, ts: vt.timescale, n: vt.nb_samples, dur: vt.duration / vt.timescale, desc: trackDesc(mp4, vt.id), off: editOff(mp4, vt.id) };
+        out.v.fps = vt.nb_samples / out.v.dur;
+        mp4.setExtractionOptions(vt.id, 'v', { nbSamples: 1e9 });
+        if (at) {
+          out.a = { id: at.id, codec: at.codec, rate: at.audio.sample_rate, ch: at.audio.channel_count, ts: at.timescale, desc: audioDesc(mp4, at.id), off: editOff(mp4, at.id) };
+          mp4.setExtractionOptions(at.id, 'a', { nbSamples: 1e9 });
+        }
+        mp4.start();
+      };
+      mp4.onSamples = function (id, user, samples) { (user === 'v' ? out.vs : out.as).push.apply(user === 'v' ? out.vs : out.as, samples); };
+      buf.fileStart = 0; mp4.appendBuffer(buf); mp4.flush();
+      if (!out.v) { rej(new Error('動画を読めませんでした')); return; }
+      media = out; res(out);
+    });
+  });
+}
+function editOff(mp4, id) { // 編集リストで飛ばす最初の部分（プレイヤーの時刻に合わせる）
+  try { var tk = mp4.getTrackById(id), e = tk.edts.elst.entries; for (var i = 0; i < e.length; i++) if (e[i].media_time >= 0) return e[i].media_time / tk.mdia.mdhd.timescale; } catch (x) {}
+  return 0;
+}
+function trackDesc(mp4, id) {
+  var trak = mp4.getTrackById(id), es = trak.mdia.minf.stbl.stsd.entries;
+  for (var i = 0; i < es.length; i++) {
+    var box = es[i].avcC || es[i].hvcC || es[i].vpcC || es[i].av1C;
+    if (box) { var st = new DataStream(undefined, 0, DataStream.BIG_ENDIAN); box.write(st); return new Uint8Array(st.buffer, 8); }
+  }
+  return undefined;
+}
+function audioDesc(mp4, id) {
+  try { var e = mp4.getTrackById(id).mdia.minf.stbl.stsd.entries[0]; return new Uint8Array(e.esds.esd.descs[0].descs[0].data); } catch (er) { return undefined; }
+}
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+// tFrom〜tTo の映像を1コマずつ handle(frame, 秒) に渡す
+function decodeRange(m, tFrom, tTo, handle, prog) {
+  return new Promise(function (resolve, reject) {
+    var q = [], err = null, flushed = false, flushing = false;
+    var dec = new VideoDecoder({ output: function (f) { q.push(f); }, error: function (e) { err = e; } });
+    dec.configure({ codec: m.v.codec, codedWidth: m.v.w, codedHeight: m.v.h, description: m.v.desc });
+    var vs = m.vs, i0 = 0, end = vs.length, i;
+    var off = m.v.off || 0;
+    for (i = 0; i < vs.length; i++) { if (vs[i].is_sync && vs[i].cts / vs[i].timescale - off <= tFrom) i0 = i; }
+    for (i = i0; i < vs.length; i++) { if (vs[i].dts / vs[i].timescale - off > tTo + 1.5) { end = i; break; } }
+    var k = i0;
+    (async function loop() {
+      try {
+        while (true) {
+          if (err) throw err;
+          while (k < end && dec.decodeQueueSize < 6 && q.length < 4) {
+            var s = vs[k++];
+            dec.decode(new EncodedVideoChunk({ type: s.is_sync ? 'key' : 'delta', timestamp: Math.round(1e6 * (s.cts / s.timescale - off)), duration: Math.round(1e6 * s.duration / s.timescale), data: s.data }));
+          }
+          if (k >= end && !flushing) { flushing = true; dec.flush().then(function () { flushed = true; }, function (e) { err = e; }); }
+          if (q.length) {
+            var f = q.shift(), t = f.timestamp / 1e6;
+            try { if (t >= tFrom - 0.001 && t <= tTo + 0.001) await handle(f, t); } finally { f.close(); }
+            if (prog) prog(Math.min(1, (t - tFrom) / Math.max(0.001, tTo - tFrom)));
+            continue;
+          }
+          if (flushed) break;
+          await sleep(1);
+        }
+        try { dec.close(); } catch (e) {}
+        resolve();
+      } catch (e) { q.forEach(function (f) { try { f.close(); } catch (x) {} }); try { dec.close(); } catch (x) {} reject(e); }
+    })();
+  });
+}
+
+// ------------------------------------------------------------ 自動検出（Python 版と同じ手がかり）
+// 紫のリング＝プレイ画面 / 外周ボタンの黄色＝押した光（最初のノーツ）/ 外周ボタンの赤＝AP演出
+$('bDetect').onclick = function () {
+  var btn = this; btn.disabled = true; $('dProg').hidden = false; setP('d', 0, '動画を読み込み中…');
+  demux(videoFile).then(function (m) { return detect(m); }).then(function (r) {
+    A = r;
+    if (r.first != null) { T.tIn = Math.max(0, r.first - 0.3); T.cutStart = Math.max(0, r.first - 12); }
+    if (r.ap != null) T.tOut = Math.max(T.tIn + 1, r.ap - 1.0);
+    T.cutEnd = m0().v.dur;
+    refreshTiming(); rebuildPreview();
+    var f = $('found'); f.className = 'found on';
+    f.innerHTML = '最初のノーツ <b>' + (r.first != null ? fmt(r.first) : '見つからず') + '</b>　APマーク <b>' + (r.ap != null ? fmt(r.ap) : '見つからず') +
+      '</b><br>空いている側：<b>' + (r.side === 'left' ? '左' : '右') + '</b>' + (r.first == null || r.ap == null ? '<br><span class="err">見つからなかったところは、プレビューで探して「今」で入れてください。</span>' : '');
+    setP('d', 1, '見つけました。プレビューで確かめて、ずれていたら直してください。');
+    if (r.first != null) jump(T.tIn);
+  }).catch(function (e) { setP('d', 0, ''); $('dMsg').innerHTML = '<span class="err">' + (e.message || e) + '</span>'; })
+    .then(function () { btn.disabled = false; });
+};
+function m0() { return media; }
+function setP(w, p, msg) { $(w + 'Prog').querySelector('i').style.width = Math.round(p * 100) + '%'; if (msg != null) $(w + 'Msg').textContent = msg; }
+async function detect(m) {
+  var W = 320, H = 180, c = document.createElement('canvas'); c.width = W; c.height = H;
+  var cx = c.getContext('2d', { willReadFrequently: true });
+  var N = m.vs.length, times = new Float32Array(N), purple = new Float32Array(N), ybits = new Uint8Array(N * 1800), rbits = new Uint8Array(N * 1800);
+  var buckets = {}, n = 0, dur = m.v.dur;
+  await decodeRange(m, 0, dur, function (f, t) {
+    if (n >= N) return;
+    cx.drawImage(f, 0, 0, W, H);
+    var d = cx.getImageData(0, 0, W, H).data, pc = 0, sec = Math.floor(t), bk = buckets[sec];
+    if (!bk) bk = buckets[sec] = { a: new Uint16Array(W * H), n: 0 };
+    bk.n++;
+    var base = n * 1800;
+    for (var y = 0, i = 0; y < H; y++) for (var x = 0; x < W; x++, i += 4) {
+      var R0 = d[i], G0 = d[i + 1], B0 = d[i + 2], vv = R0 > G0 ? (R0 > B0 ? R0 : B0) : (G0 > B0 ? G0 : B0);
+      if (vv <= 90) continue;
+      var mn = R0 < G0 ? (R0 < B0 ? R0 : B0) : (G0 < B0 ? G0 : B0), df = vv - mn, ss = 255 * df / vv, hh = 0;
+      if (ss <= 80) continue;
+      if (vv === R0) hh = 60 * (G0 - B0) / df; else if (vv === G0) hh = 120 + 60 * (B0 - R0) / df; else hh = 240 + 60 * (R0 - G0) / df;
+      if (hh < 0) hh += 360; hh /= 2;
+      if (hh > 125 && hh < 160 && ss > 80 && vv > 90) { pc++; bk.a[y * W + x]++; }
+      var b = (y >> 1) * 160 + (x >> 1);
+      if (hh > 20 && hh < 38 && ss > 120 && vv > 170) ybits[base + (b >> 3)] |= 1 << (b & 7);
+      if ((hh < 14 || hh > 170) && ss > 150 && vv > 150) rbits[base + (b >> 3)] |= 1 << (b & 7);
+    }
+    times[n] = t; purple[n] = pc / (W * H) * 100; n++;
+  }, function (p) { setP('d', p * 0.95, '映像を調べています… ' + Math.round(p * 100) + '%'); });
+  // プレイ画面の区間（紫のリングが続いているいちばん長いところ）
+  var fps = m.v.fps, win = Math.max(1, Math.round(fps * 2)), sm = new Float32Array(n), acc = 0, i, j;
+  for (i = 0; i < n; i++) { acc += purple[i]; if (i >= win) acc -= purple[i - win]; sm[Math.max(0, i - (win >> 1))] = acc / Math.min(i + 1, win); }
+  var best = [0, 0], st = -1;
+  for (i = 0; i <= n; i++) { var on = i < n && sm[i] > 0.6; if (on && st < 0) st = i; if (!on && st >= 0) { if (i - st > best[1] - best[0]) best = [st, i]; st = -1; } }
+  if (best[1] - best[0] < fps * 5) throw new Error('プレイ画面が見つかりませんでした。タイミングは手で入れてください。');
+  var ps = times[best[0]], pe = times[Math.min(n - 1, best[1])];
+  // リングの位置
+  var sum = new Float32Array(W * H), cnt = 0;
+  Object.keys(buckets).forEach(function (k) { var s = +k; if (s >= ps + 2 && s <= pe - 2) { var b = buckets[k]; for (var q = 0; q < W * H; q++) sum[q] += b.a[q] / b.n; cnt++; } });
+  var mk = new Uint8Array(W * H); for (i = 0; i < W * H; i++) mk[i] = cnt && sum[i] / cnt > 0.3 ? 1 : 0;
+  mk = morph(morph(mk, W, H, 2, true), W, H, 2, false);
+  var bb = largestBox(mk, W, H);
+  if (!bb) throw new Error('画面の位置が分かりませんでした。');
+  var ccx = (bb[0] + bb[2]) / 2, ccy = (bb[1] + bb[3]) / 2, ax = (bb[2] - bb[0] + 1), ay = (bb[3] - bb[1] + 1);
+  var hw = ax / 2 * 1.75, leftEdge = (ccx - hw) / W, rightEdge = (ccx + hw) / W;
+  // 外周ボタンの帯（160×90）
+  var ann = new Uint8Array(160 * 90);
+  for (var yy = 0; yy < 90; yy++) for (var xx = 0; xx < 160; xx++) {
+    var dx = (xx * 2 + 1 - ccx), dy = (yy * 2 + 1 - ccy);
+    var ro = (dx * dx) / Math.pow(ax * 0.875, 2) + (dy * dy) / Math.pow(ay * 0.8, 2), ri = (dx * dx) / Math.pow(ax * 0.55, 2) + (dy * dy) / Math.pow(ay * 0.525, 2);
+    ann[yy * 160 + xx] = ro <= 1 && ri > 1 ? 1 : 0;
+  }
+  function count(bits, f) { var c2 = 0, base = f * 1800; for (var q = 0; q < 14400; q++) if (ann[q] && (bits[base + (q >> 3)] >> (q & 7) & 1)) c2++; return c2; }
+  var first = null, ap = null;
+  for (i = 0; i < n; i++) { if (times[i] >= ps && times[i] <= ps + 30 && count(ybits, i) >= 4) { first = times[i]; break; } }
+  for (i = 0; i < n; i++) { if (times[i] >= pe - 4 && times[i] <= pe + 5 && count(rbits, i) >= 10) { ap = times[i]; break; } }
+  var freeL = Math.max(0.05, leftEdge), freeR = Math.max(0.05, 1 - rightEdge);
+  return { ps: ps, pe: pe, first: first, ap: ap, side: freeL >= freeR ? 'left' : 'right', freeL: freeL, freeR: freeR };
+}
+function morph(a, w, h, r, dil) {
+  var o = new Uint8Array(a.length);
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var v = dil ? 0 : 1;
+    for (var dy = -r; dy <= r && (dil ? !v : v); dy++) for (var dx = -r; dx <= r; dx++) {
+      var yy = y + dy, xx = x + dx, p = (yy < 0 || yy >= h || xx < 0 || xx >= w) ? 0 : a[yy * w + xx];
+      if (dil && p) { v = 1; break; } if (!dil && !p) { v = 0; break; }
+    }
+    o[y * w + x] = v;
+  }
+  return o;
+}
+function largestBox(m, w, h) {
+  var lab = new Int32Array(w * h), best = null, bestA = 0, st = [];
+  for (var i = 0; i < w * h; i++) {
+    if (!m[i] || lab[i]) continue;
+    var x0 = w, y0 = h, x1 = 0, y1 = 0; st.push(i); lab[i] = 1;
+    while (st.length) {
+      var p = st.pop(), x = p % w, y = (p / w) | 0;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      [p - 1, p + 1, p - w, p + w, p - w - 1, p - w + 1, p + w - 1, p + w + 1].forEach(function (q) { if (q >= 0 && q < w * h && m[q] && !lab[q] && Math.abs((q % w) - x) <= 1) { lab[q] = 1; st.push(q); } });
+    }
+    var ar = (x1 - x0 + 1) * (y1 - y0 + 1); if (ar > bestA) { bestA = ar; best = [x0, y0, x1, y1]; }
+  }
+  return best;
+}
+
+// ------------------------------------------------------------ 書き出し
+var outBlob = null, outName = 'maimai.mp4';
+$('bExport').onclick = function () {
+  var btn = this; btn.disabled = true; $('res').className = 'res'; $('eProg').hidden = false; setP('e', 0, '準備中…');
+  vid.pause();
+  exportVideo().then(function (blob) {
+    outBlob = blob;
+    outName = ((S.title || 'maimai') + (S.player ? '_' + S.player : '')).replace(/[\\/:*?"<>|#&'%]/g, '_') + '.mp4';
+    $('outVid').src = URL.createObjectURL(blob);
+    $('res').className = 'res on';
+    var f = new File([blob], outName, { type: 'video/mp4' });
+    $('bShare').hidden = !(navigator.canShare && navigator.canShare({ files: [f] }));
+    setP('e', 1, 'できました（' + (blob.size / 1048576).toFixed(0) + 'MB）。「保存する」で端末に保存できます。');
+  }).catch(function (e) { console.error(e); $('eMsg').innerHTML = '<span class="err">書き出せませんでした：' + (e.message || e) + '</span>'; })
+    .then(function () { btn.disabled = false; });
+};
+$('bSave').onclick = function () {
+  if (!outBlob) return;
+  var a = el('a', { href: URL.createObjectURL(outBlob), download: outName }); document.body.appendChild(a); a.click(); a.remove();
+};
+$('bShare').onclick = function () {
+  if (!outBlob) return;
+  navigator.share({ files: [new File([outBlob], outName, { type: 'video/mp4' })] }).catch(function () {});
+};
+async function pickVideoCodec(w, h, br, fps) {
+  var list = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640033', 'avc1.42001f'];
+  for (var i = 0; i < list.length; i++) {
+    var cfg = { codec: list[i], width: w, height: h, bitrate: br, framerate: fps, avc: { format: 'avc' } };
+    try { var r = await VideoEncoder.isConfigSupported(cfg); if (r.supported) return cfg; } catch (e) {}
+  }
+  throw new Error('この端末では動画を作れませんでした（H.264 に対応していません）');
+}
+async function exportVideo() {
+  await fontsReady();
+  var m = await demux(videoFile);
+  var sw = m.v.w, sh = m.v.h;
+  var OH = S.res === '1080' ? 1080 : sh - (sh % 2), OW = Math.round(sw * OH / sh / 2) * 2;
+  var fps = Math.round(m.v.fps * 100) / 100, cutS = Math.max(0, T.cutStart), cutE = Math.min(m.v.dur, T.cutEnd);
+  if (cutE - cutS < 1) throw new Error('動画の始まりと終わりを確かめてください');
+  var L = buildElements(OW, OH);
+  var canvas = document.createElement('canvas'); canvas.width = OW; canvas.height = OH;
+  var cx = canvas.getContext('2d'); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+  var vcfg = await pickVideoCodec(OW, OH, (+S.rate) * 1e6, fps);
+  // 音
+  var aMode = null, acfg = null;
+  if (m.a) {
+    acfg = { codec: 'mp4a.40.2', sampleRate: m.a.rate, numberOfChannels: m.a.ch, bitrate: 192000 };
+    try {
+      if (typeof AudioEncoder !== 'undefined' && typeof AudioDecoder !== 'undefined' &&
+        (await AudioEncoder.isConfigSupported(acfg)).supported &&
+        (await AudioDecoder.isConfigSupported({ codec: m.a.codec, sampleRate: m.a.rate, numberOfChannels: m.a.ch, description: m.a.desc })).supported) aMode = 'reencode';
+    } catch (e) {}
+    if (!aMode) aMode = 'copy';
+  }
+  var target = new Mp4Muxer.ArrayBufferTarget();
+  var mux = new Mp4Muxer.Muxer({ target: target, video: { codec: 'avc', width: OW, height: OH, frameRate: fps },
+    audio: m.a ? { codec: 'aac', numberOfChannels: m.a.ch, sampleRate: m.a.rate } : undefined, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+  var encErr = null;
+  var enc = new VideoEncoder({ output: function (ch, meta) { mux.addVideoChunk(ch, meta); }, error: function (e) { encErr = e; } });
+  enc.configure(vcfg);
+  var nf = 0, gop = Math.max(1, Math.round(fps * 2)), fdur = Math.round(1e6 / fps);
+  await decodeRange(m, cutS, cutE, async function (f, t) {
+    if (encErr) throw encErr;
+    cx.drawImage(f, 0, 0, OW, OH);
+    drawOverlay(cx, L, t);
+    var a = fadeAmount(t); if (a < 1) { cx.fillStyle = 'rgba(0,0,0,' + (1 - a) + ')'; cx.fillRect(0, 0, OW, OH); }
+    var vf = new VideoFrame(canvas, { timestamp: Math.round((t - cutS) * 1e6), duration: fdur });
+    enc.encode(vf, { keyFrame: nf % gop === 0 }); vf.close(); nf++;
+    while (enc.encodeQueueSize > 4) await sleep(2);
+  }, function (p) { setP('e', p * 0.9, '書き出し中… ' + Math.round(p * 100) + '%'); });
+  await enc.flush(); enc.close();
+  if (encErr) throw encErr;
+  if (m.a) {
+    setP('e', 0.93, '音を入れています…');
+    var done = false;
+    if (aMode === 'reencode') { try { var chunks = await audioReencode(m, cutS, cutE, acfg); chunks.forEach(function (c) { mux.addAudioChunk(c[0], c[1]); }); done = true; } catch (e) { console.warn('音の作り直しに失敗したのでそのまま入れます', e); } }
+    if (!done) audioCopy(m, mux, cutS, cutE);
+  }
+  setP('e', 0.98, '仕上げ中…');
+  mux.finalize();
+  return new Blob([target.buffer], { type: 'video/mp4' });
+}
+function audioCopy(m, mux, cutS, cutE) { // そのまま入れる（この場合は音のフェードは無し）
+  var as = m.as, ts = m.a.ts, aoff = m.a.off || 0, first = true;
+  for (var i = 0; i < as.length; i++) {
+    var t = as[i].cts / ts - aoff; if (t < cutS || t > cutE) continue;
+    mux.addAudioChunkRaw(new Uint8Array(as[i].data), 'key', Math.round((t - cutS) * 1e6), Math.round(as[i].duration / ts * 1e6),
+      first ? { decoderConfig: { codec: m.a.codec, sampleRate: m.a.rate, numberOfChannels: m.a.ch, description: m.a.desc } } : undefined);
+    first = false;
+  }
+}
+async function audioReencode(m, cutS, cutE, acfg) { // 最初の暗転に合わせて音も小さい所から大きくする
+  var as = m.as, ts = m.a.ts, aoff = m.a.off || 0, err = null, q = [], out = [];
+  var aenc = new AudioEncoder({ output: function (c, meta) { out.push([c, meta]); }, error: function (e) { err = e; } });
+  aenc.configure(acfg);
+  var adec = new AudioDecoder({ output: function (d) { q.push(d); }, error: function (e) { err = e; } });
+  adec.configure({ codec: m.a.codec, sampleRate: m.a.rate, numberOfChannels: m.a.ch, description: m.a.desc });
+  function drain() {
+    while (q.length) {
+      var d = q.shift(), t0 = d.timestamp / 1e6, sr = d.sampleRate, nfr = d.numberOfFrames, ch = d.numberOfChannels;
+      var a0 = Math.max(0, Math.ceil((cutS - t0) * sr)), a1 = Math.min(nfr, Math.floor((cutE - t0) * sr));
+      if (a1 > a0) {
+        var len = a1 - a0, buf = new Float32Array(len * ch), pl = new Float32Array(nfr);
+        for (var c = 0; c < ch; c++) {
+          d.copyTo(pl, { planeIndex: c, format: 'f32-planar' });
+          for (var k = 0; k < len; k++) buf[c * len + k] = pl[a0 + k] * fadeAmount(t0 + (a0 + k) / sr);
+        }
+        var nd = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: len, numberOfChannels: ch, timestamp: Math.round((t0 + a0 / sr - cutS) * 1e6), data: buf });
+        aenc.encode(nd); nd.close();
+      }
+      d.close();
+    }
+  }
+  try {
+    for (var i = 0; i < as.length; i++) {
+      var t1 = as[i].cts / ts - aoff; if (t1 < cutS - 0.2 || t1 > cutE + 0.1) continue;
+      adec.decode(new EncodedAudioChunk({ type: 'key', timestamp: Math.round(t1 * 1e6), duration: Math.round(as[i].duration / ts * 1e6), data: as[i].data }));
+      if (adec.decodeQueueSize > 20) await sleep(1);
+      drain(); if (err) throw err;
+    }
+    await adec.flush(); drain(); await aenc.flush();
+    if (err) throw err;
+    if (!out.length) throw new Error('音がありません');
+    return out;
+  } finally { try { adec.close(); } catch (e) {} try { aenc.close(); } catch (e) {} }
+}
+
+// ------------------------------------------------------------ はじめ
+buildTiming(); buildLayout(); buildColors(); updateButtons();
+requestAnimationFrame(tick);
+window.__handcam = { S: S, get T() { return T; }, get A() { return A; }, setT: function (o) { Object.assign(T, o); refreshTiming(); }, buildElements: buildElements, fontsReady: fontsReady };
+})();
