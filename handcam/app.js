@@ -26,6 +26,8 @@ S.colors = S.colors || null;  // null = 楽曲画像から自動
 S.preset = S.preset || 'auto';
 S.off = S.off || { text: { i: 0, o: 0 }, jacket: { i: 0, o: 0 }, player: { i: 0, o: 0 } };
 S.res = S.res || '1080'; S.rate = S.rate || '8';
+S.mz = Array.isArray(S.mz) ? S.mz : [];   // モザイク {x,y,w,h（画面に対する割合・中心）, shape, str, fe, t0, t1}
+var mzSel = S.mz.length ? 0 : -1;
 // 動画ごとに変わるもの（保存しない）
 var T = { cutStart: 0, tIn: 1, tOut: 10, cutEnd: 10, fade: 1.5 };
 var A = null;        // 自動検出の結果
@@ -34,7 +36,7 @@ var videoFile = null, jacketImg = null, autoPal = null;
 
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ title: S.title, artist: S.artist, level: S.level, player: S.player, layout: S.layout, side: S.side,
-    colors: S.colors, preset: S.preset, off: S.off, res: S.res, rate: S.rate })); } catch (e) {}
+    colors: S.colors, preset: S.preset, off: S.off, res: S.res, rate: S.rate, mz: S.mz })); } catch (e) {}
 }
 function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
 
@@ -252,6 +254,88 @@ function drawOverlay(cx, L, t, ox, oy) {
 }
 function fadeAmount(t) { var r = t - T.cutStart; if (r >= T.fade) return 1; if (r <= 0) return 0; var k = r / T.fade; return k * k * (3 - 2 * k); }
 
+
+// ------------------------------------------------------------ モザイク（すりガラス）
+var MZ_FADE = 0.15;
+var mzNoise = null;
+function noisePattern(cx) {
+  if (!mzNoise) {
+    mzNoise = document.createElement('canvas'); mzNoise.width = mzNoise.height = 128;
+    var nx = mzNoise.getContext('2d'), im = nx.createImageData(128, 128);
+    for (var i = 0; i < 128 * 128; i++) { var v = 128 + (Math.random() - 0.5) * 120; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+    nx.putImageData(im, 0, 0);
+  }
+  return cx.createPattern(mzNoise, 'repeat');
+}
+var maskCache = {};
+function mzMask(w, h, f, shape) { // ふちをぼかした形（中は不透明、外へなだらかに消える）
+  var key = [w, h, f, shape].join('_');
+  if (maskCache[key]) return maskCache[key];
+  var W = w + f * 2, H = h + f * 2, c = document.createElement('canvas'); c.width = W; c.height = H;
+  var x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff';
+  if (shape === 'ellipse') { x.beginPath(); x.ellipse(W / 2, H / 2, w / 2, h / 2, 0, 0, Math.PI * 2); x.fill(); }
+  else { var r = Math.min(w, h) * 0.12; x.beginPath(); if (x.roundRect) x.roundRect(f, f, w, h, r); else x.rect(f, f, w, h); x.fill(); }
+  if (f > 0) {
+    var d = x.getImageData(0, 0, W, H), a = new Float32Array(W * H), i;
+    for (i = 0; i < W * H; i++) a[i] = d.data[i * 4 + 3];
+    a = blur(a, W, H, f / 2.2);
+    for (i = 0; i < W * H; i++) { d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = 255; d.data[i * 4 + 3] = a[i]; }
+    x.putImageData(d, 0, 0);
+  }
+  var ks = Object.keys(maskCache); if (ks.length > 30) ks.forEach(function (k) { delete maskCache[k]; });
+  maskCache[key] = c; return c;
+}
+var mzT = [document.createElement('canvas'), document.createElement('canvas'), document.createElement('canvas')];
+// src の (sx,sy,sw,sh) をすりガラスにして、dst の (dx,dy,dw,dh) に描く。m はモザイクの設定
+function drawFrost(dst, src, srcW, srcH, m, dx, dy, dw, dh, alpha) {
+  var f = Math.round(Math.min(dw, dh) * (m.fe / 100) * 0.5);
+  var ex = dx - f, ey = dy - f, ew = dw + f * 2, eh = dh + f * 2;           // ふちの分だけ広げた範囲
+  var kx = srcW / dst.canvas.width, ky = srcH / dst.canvas.height;           // 描き先→元 の倍率
+  var dstH = dst.canvas.height, blurPx = Math.max(1, (0.003 + 0.07 * m.str / 100) * dstH);
+  // 元の範囲（画面の外ははみ出さないように切る）
+  var sx0 = Math.max(0, ex * kx), sy0 = Math.max(0, ey * ky), sx1 = Math.min(srcW, (ex + ew) * kx), sy1 = Math.min(srcH, (ey + eh) * ky);
+  if (sx1 - sx0 < 2 || sy1 - sy0 < 2) return;
+  var cx0 = sx0 / kx - ex, cy0 = sy0 / ky - ey, cw = (sx1 - sx0) / kx, ch = (sy1 - sy0) / ky;
+  var A = mzT[0], B = mzT[1], C = mzT[2];
+  var sw = Math.max(2, Math.round(ew / blurPx)), sh = Math.max(2, Math.round(eh / blurPx));
+  A.width = sw; A.height = sh; var a = A.getContext('2d'); a.imageSmoothingEnabled = true; a.imageSmoothingQuality = 'high';
+  // 端の色で埋めてから縮める（画面の端でも黒くならないように）
+  a.drawImage(src, sx0, sy0, sx1 - sx0, sy1 - sy0, 0, 0, sw, sh);
+  a.drawImage(src, sx0, sy0, sx1 - sx0, sy1 - sy0, cx0 / ew * sw, cy0 / eh * sh, cw / ew * sw, ch / eh * sh);
+  var mw = Math.min(Math.round(ew), sw * 4), mh = Math.min(Math.round(eh), sh * 4);
+  B.width = mw; B.height = mh; var b = B.getContext('2d'); b.imageSmoothingEnabled = true; b.imageSmoothingQuality = 'high';
+  b.drawImage(A, 0, 0, mw, mh);
+  C.width = Math.max(1, Math.round(ew)); C.height = Math.max(1, Math.round(eh)); var c = C.getContext('2d');
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  c.drawImage(B, 0, 0, C.width, C.height);
+  // すりガラスの白いくもりと細かいざらつき
+  c.fillStyle = 'rgba(255,255,255,' + (0.05 + 0.10 * m.str / 100) + ')'; c.fillRect(0, 0, C.width, C.height);
+  c.globalAlpha = 0.06 + 0.06 * m.str / 100; c.fillStyle = noisePattern(c); c.fillRect(0, 0, C.width, C.height); c.globalAlpha = 1;
+  c.globalCompositeOperation = 'destination-in';
+  c.drawImage(mzMask(Math.round(dw), Math.round(dh), f, m.shape), 0, 0, C.width, C.height);
+  c.globalCompositeOperation = 'source-over';
+  dst.globalAlpha = alpha; dst.drawImage(C, Math.round(ex), Math.round(ey)); dst.globalAlpha = 1;
+}
+function mzAlpha(m, t) {
+  if (t < m.t0 || t > m.t1) return 0;
+  return Math.min(1, (t - m.t0) / MZ_FADE, (m.t1 - t) / MZ_FADE);
+}
+// 描き先の画面 (ox,oy,W,H) にモザイクを全部描く。src は元の映像（video か canvas）
+function drawMosaics(dst, src, srcW, srcH, t, ox, oy, W, H) {
+  S.mz.forEach(function (m) {
+    var al = mzAlpha(m, t); if (al <= 0.003) return;
+    var dw = m.w * W, dh = m.h * H, dx = ox + m.x * W - dw / 2, dy = oy + m.y * H - dh / 2;
+    if (ox || oy) { // プレビュー：元の映像の座標に合わせて描き先も同じ倍率で扱う
+      var tmp = drawMosaics.pv || (drawMosaics.pv = document.createElement('canvas'));
+      if (tmp.width !== W || tmp.height !== H) { tmp.width = W; tmp.height = H; }
+      var tx = tmp.getContext('2d'); tx.clearRect(0, 0, W, H);
+      drawFrost(tx, src, srcW, srcH, m, dx - ox, dy - oy, dw, dh, al);
+      dst.drawImage(tmp, ox, oy);
+    } else drawFrost(dst, src, srcW, srcH, m, dx, dy, dw, dh, al);
+  });
+}
+
 // ------------------------------------------------------------ プレビュー
 var vid = $('vid'), ov = $('ov'), octx = ov.getContext('2d'), PV = null, pvDirty = true, pvBusy = false;
 function contentRect() {
@@ -276,7 +360,14 @@ function tick() {
   octx.clearRect(0, 0, ov.width, ov.height);
   if (videoFile && PV && PV.r.w === r.w) {
     var t = vid.currentTime || 0;
+    if (S.mz.length && vid.videoWidth && vid.readyState >= 2) drawMosaics(octx, vid, vid.videoWidth, vid.videoHeight, t, r.x, r.y, r.w, r.h);
     drawOverlay(octx, PV.L, t, r.x, r.y);
+    if (mzSel >= 0 && S.mz[mzSel] && $('mzCard').open) {
+      var mm = S.mz[mzSel], bw = mm.w * r.w, bh = mm.h * r.h, bx = r.x + mm.x * r.w - bw / 2, by = r.y + mm.y * r.h - bh / 2;
+      octx.save(); octx.setLineDash([8, 6]); octx.lineWidth = 2; octx.strokeStyle = mzAlpha(mm, t) > 0 ? '#7ee787' : 'rgba(255,255,255,.7)';
+      if (mm.shape === 'ellipse') { octx.beginPath(); octx.ellipse(bx + bw / 2, by + bh / 2, bw / 2, bh / 2, 0, 0, Math.PI * 2); octx.stroke(); } else octx.strokeRect(bx, by, bw, bh);
+      octx.restore();
+    }
     var f = fadeAmount(t);
     if (f < 1) { octx.fillStyle = 'rgba(0,0,0,' + (1 - f) + ')'; octx.fillRect(r.x, r.y, r.w, r.h); }
     if (t < T.cutStart - 0.02 || t > T.cutEnd + 0.02) {
@@ -372,6 +463,71 @@ function buildColors() {
 }
 function jump(t) { vid.currentTime = Math.max(0, Math.min(vid.duration || 0, t)); }
 
+
+// ------------------------------------------------------------ モザイクの画面
+var MZ_UI = [['str', '濃さ', 0, 100, 1, '%'], ['w', '横の大きさ', 0.02, 1, 0.005, 'pct'], ['h', '縦の大きさ', 0.02, 1, 0.005, 'pct'],
+  ['x', '横の場所', 0, 1, 0.002, 'pct'], ['y', '縦の場所', 0, 1, 0.002, 'pct'], ['fe', 'ふちのぼかし', 0, 100, 1, '%']];
+function newMosaic() {
+  var d = vid.duration || 10;
+  return { x: 0.25, y: 0.4, w: 0.22, h: 0.3, shape: 'ellipse', str: 60, fe: 45, t0: videoFile ? +T.cutStart.toFixed(2) : 0, t1: videoFile ? +T.cutEnd.toFixed(2) : d };
+}
+function buildMosaic() {
+  var tabs = $('mzTabs'); tabs.innerHTML = '';
+  S.mz.forEach(function (m, i) {
+    tabs.appendChild(el('button', { class: 'mzt' + (i === mzSel ? ' on' : ''), text: 'モザイク' + (i + 1), onclick: function () { mzSel = i; buildMosaic(); } }));
+  });
+  var box = $('mzEdit'); box.innerHTML = '';
+  ov.classList.toggle('drag', mzSel >= 0 && !!S.mz[mzSel]);
+  var m = S.mz[mzSel]; if (!m) return;
+  var wrap = el('div', { class: 'mzbox' });
+  var seg = el('div', { class: 'seg', style: 'margin-bottom:6px' });
+  [['ellipse', '丸'], ['rect', '四角']].forEach(function (o) {
+    seg.appendChild(el('button', { class: m.shape === o[0] ? 'on' : '', text: o[1], onclick: function () { m.shape = o[0]; save(); buildMosaic(); } }));
+  });
+  wrap.appendChild(el('div', { class: 'row' }, [el('span', { style: 'font-size:12.5px;font-weight:700;color:var(--dim)', text: '形' }), el('div', { style: 'flex:1' }, [seg])]));
+  MZ_UI.forEach(function (d) {
+    var k = d[0], r = el('input', { type: 'range', min: d[2], max: d[3], step: d[4], id: 'mz_' + k }), o = el('output');
+    var show = function () { o.textContent = d[5] === 'pct' ? Math.round(m[k] * 100) + '%' : Math.round(m[k]); };
+    r.value = m[k]; show();
+    r.addEventListener('input', function () { m[k] = +r.value; show(); save(); });
+    wrap.appendChild(el('div', { class: 'sl' }, [el('span', { text: d[1] }), r, o]));
+  });
+  [['t0', '出す', 'この時間から'], ['t1', '消す', 'この時間まで']].forEach(function (d) {
+    var k = d[0], inp = el('input', { type: 'number', step: '0.01', inputmode: 'decimal' }); inp.value = (+m[k]).toFixed(2);
+    inp.addEventListener('change', function () { var v = parseFloat(inp.value); if (!isNaN(v)) { m[k] = Math.max(0, v); save(); } inp.value = (+m[k]).toFixed(2); });
+    wrap.appendChild(el('div', { class: 'tm' }, [el('label', { html: d[1] + '<small>' + d[2] + '</small>' }), inp, el('div', { class: 'bt' }, [
+      el('button', { class: 'btn sm', text: '今', onclick: function () { m[k] = +(vid.currentTime || 0).toFixed(2); inp.value = m[k].toFixed(2); save(); } }),
+      el('button', { class: 'btn sm', text: '▶', onclick: function () { jump(m[k]); } })])]));
+  });
+  wrap.appendChild(el('div', { class: 'row', style: 'margin-top:6px' }, [
+    el('button', { class: 'btn sm', text: '最初から最後まで出す', onclick: function () { m.t0 = +T.cutStart.toFixed(2); m.t1 = +T.cutEnd.toFixed(2); save(); buildMosaic(); } }),
+    el('button', { class: 'btn sm', text: '複製', onclick: function () { var c = JSON.parse(JSON.stringify(m)); c.x = Math.min(1, c.x + 0.05); c.y = Math.min(1, c.y + 0.05); S.mz.push(c); mzSel = S.mz.length - 1; save(); buildMosaic(); } }),
+    el('button', { class: 'btn sm', style: 'color:var(--danger)', text: '消す', onclick: function () { S.mz.splice(mzSel, 1); mzSel = Math.min(mzSel, S.mz.length - 1); save(); buildMosaic(); } })]));
+  box.appendChild(wrap);
+}
+function syncMzSliders() { var m = S.mz[mzSel]; if (!m) return; ['x', 'y'].forEach(function (k) { var r = $('mz_' + k); if (r) { r.value = m[k]; r.dispatchEvent(new Event('input')); } }); }
+$('bMzAdd').onclick = function () { S.mz.push(newMosaic()); mzSel = S.mz.length - 1; $('mzCard').open = true; save(); buildMosaic(); };
+$('mzCard').addEventListener('toggle', function () { ov.classList.toggle('drag', this.open && mzSel >= 0 && !!S.mz[mzSel]); });
+// プレビューの上で指でなぞって動かす（押した所にモザイクがあればそれを選ぶ）
+(function () {
+  var drag = null;
+  function pos(e) { var b = ov.getBoundingClientRect(), r = contentRect(), dpr = ov.width / b.width; return { x: ((e.clientX - b.left) * dpr - r.x) / r.w, y: ((e.clientY - b.top) * dpr - r.y) / r.h }; }
+  function hit(p) { for (var i = S.mz.length - 1; i >= 0; i--) { var m = S.mz[i]; if (Math.abs(p.x - m.x) <= m.w / 2 && Math.abs(p.y - m.y) <= m.h / 2) return i; } return -1; }
+  ov.addEventListener('pointerdown', function (e) {
+    if (!$('mzCard').open || !S.mz.length) return;
+    var p = pos(e), h = hit(p);
+    if (h >= 0 && h !== mzSel) { mzSel = h; buildMosaic(); }
+    if (mzSel < 0 || !S.mz[mzSel]) return;
+    drag = { p: p, x: S.mz[mzSel].x, y: S.mz[mzSel].y }; ov.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  ov.addEventListener('pointermove', function (e) {
+    if (!drag) return; var p = pos(e), m = S.mz[mzSel];
+    m.x = Math.max(0, Math.min(1, drag.x + p.x - drag.p.x)); m.y = Math.max(0, Math.min(1, drag.y + p.y - drag.p.y)); syncMzSliders();
+  });
+  ov.addEventListener('pointerup', function () { if (drag) { drag = null; save(); } });
+  ov.addEventListener('pointercancel', function () { drag = null; });
+})();
+
 // ------------------------------------------------------------ 入力
 ['title', 'artist', 'level', 'player'].forEach(function (k) {
   var i = $('t' + k[0].toUpperCase() + k.slice(1)); i.value = S[k];
@@ -390,7 +546,8 @@ $('inVideo').addEventListener('change', function () {
   vid.onloadedmetadata = function () {
     var d = vid.duration || 10;
     T = { cutStart: 0, tIn: Math.min(1, d), tOut: Math.max(0, d - 1), cutEnd: d, fade: 1.5 };
-    refreshTiming(); rebuildPreview(); updateButtons();
+    S.mz.forEach(function (m) { m.t0 = 0; m.t1 = d; });
+    refreshTiming(); rebuildPreview(); updateButtons(); buildMosaic();
   };
 });
 $('inJacket').addEventListener('change', function () {
@@ -640,6 +797,7 @@ async function exportVideo() {
   var L = buildElements(OW, OH);
   var canvas = document.createElement('canvas'); canvas.width = OW; canvas.height = OH;
   var cx = canvas.getContext('2d'); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+  var mzSrc = document.createElement('canvas'); mzSrc.width = OW; mzSrc.height = OH;
   var vcfg = await pickVideoCodec(OW, OH, (+S.rate) * 1e6, fps);
   // 音
   var aMode = null, acfg = null;
@@ -662,6 +820,7 @@ async function exportVideo() {
   await decodeRange(m, cutS, cutE, async function (f, t) {
     if (encErr) throw encErr;
     cx.drawImage(f, 0, 0, OW, OH);
+    if (S.mz.length) { mzSrc.getContext('2d').drawImage(canvas, 0, 0); drawMosaics(cx, mzSrc, OW, OH, t, 0, 0, OW, OH); }
     drawOverlay(cx, L, t);
     var a = fadeAmount(t); if (a < 1) { cx.fillStyle = 'rgba(0,0,0,' + (1 - a) + ')'; cx.fillRect(0, 0, OW, OH); }
     var vf = new VideoFrame(canvas, { timestamp: Math.round((t - cutS) * 1e6), duration: fdur });
@@ -726,7 +885,7 @@ async function audioReencode(m, cutS, cutE, acfg) { // 最初の暗転に合わ�
 }
 
 // ------------------------------------------------------------ はじめ
-buildTiming(); buildLayout(); buildColors(); updateButtons();
+buildTiming(); buildLayout(); buildColors(); buildMosaic(); updateButtons();
 requestAnimationFrame(tick);
-window.__handcam = { S: S, get T() { return T; }, get A() { return A; }, setT: function (o) { Object.assign(T, o); refreshTiming(); }, buildElements: buildElements, fontsReady: fontsReady };
+window.__handcam = { buildMosaic: buildMosaic, S: S, get T() { return T; }, get A() { return A; }, setT: function (o) { Object.assign(T, o); refreshTiming(); }, buildElements: buildElements, fontsReady: fontsReady };
 })();

@@ -104,6 +104,10 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .prog{height:10px;border-radius:5px;background:var(--panel3);overflow:hidden;margin-top:8px}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .2s}
 .pmsg{font-size:12.5px;color:var(--dim);margin-top:4px;min-height:1.2em}
+.mzt{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--ctl);background:var(--panel);border-radius:20px;padding:5px 12px;cursor:pointer}
+.mzt.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.mzbox{margin-top:10px;padding-top:6px;border-top:1px solid var(--border)}
+.stage canvas.drag{touch-action:none;cursor:move}
 .res{margin-top:10px;display:none}
 .res.on{display:block}
 .res video{width:100%;border-radius:10px;background:#000;margin-top:8px}
@@ -175,8 +179,16 @@ footer{font-size:11px;color:var(--faint);text-align:center;margin-top:16px}
   <p class="note">文字の加工（光の付き方）は固定です。変えられるのは色だけです。グラデーションは上から下に変わります。</p>
 </details>
 
+<details class="card" open id="mzCard">
+  <summary><span class="n" style="font:800 12px Orbitron,sans-serif;color:var(--accent)">6</span>モザイク（すりガラス）</summary>
+  <div class="row" id="mzTabs"></div>
+  <button class="btn" id="bMzAdd" style="margin-top:8px">＋ モザイクを足す</button>
+  <div id="mzEdit"></div>
+  <p class="note">選んでいるモザイクは、プレビューの上で指でなぞると動かせます。点線の枠は書き出しには出ません。</p>
+</details>
+
 <section class="card">
-  <h2><span class="n">6</span>書き出し</h2>
+  <h2><span class="n">7</span>書き出し</h2>
   <div class="grid">
     <label class="f"><span>画質</span><select id="oRes"><option value="1080">1080p（おすすめ）</option><option value="src">元の動画のまま</option></select></label>
     <label class="f"><span>ファイルの大きさ</span><select id="oRate"><option value="12">高画質（3分で約270MB）</option><option value="8" selected>標準（3分で約180MB）</option><option value="5">軽め（3分で約110MB）</option></select></label>
