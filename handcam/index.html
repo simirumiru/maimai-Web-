@@ -14,25 +14,46 @@
 /* maiツールの見た目（明るい背景・白いカード）に、既定のテーマカラー「黄緑」を合わせる。maiツール本体とは別のページ */
 :root{color-scheme:light;--bg:#f3f8f4;--panel:#fff;--panel2:#eef7f0;--panel3:#e1f1e5;--border:#d8eadc;--ctl:#bcd8c3;--text:#17252f;--dim:#5a6c78;--faint:#8fa0ab;
   --accent:#1e9e5a;--accent2:#7ee787;--soft:rgba(126,231,135,.18);--line:rgba(30,158,90,.32);--danger:#d43f3a;
-  --shadow:0 1px 2px rgba(16,42,62,.06),0 2px 8px rgba(16,42,62,.05)}
+  --shadow:0 1px 2px rgba(16,42,62,.06),0 2px 8px rgba(16,42,62,.05);--navh:64px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--text);overflow-x:hidden}
 body{font:15px/1.6 'Noto Sans JP',system-ui,sans-serif;-webkit-text-size-adjust:100%}
-.wrap{max-width:760px;margin:0 auto;padding:14px 12px calc(80px + env(safe-area-inset-bottom))}
-header{display:flex;align-items:center;gap:10px;margin:2px 2px 12px}
-.logo{width:40px;height:40px;border-radius:50%;background:conic-gradient(#7ee787,#3fd0ff,#8ab4f8,#b48cff,#ff4fd8,#ff7a7a,#ffb84f,#ffe14f,#7ee787);display:flex;align-items:center;justify-content:center;flex:none}
-.logo i{width:28px;height:28px;border-radius:50%;background:#fff;display:block}
-h1{margin:0;font-size:19px;font-weight:900;line-height:1.25}
-h1 small{display:block;font-size:11px;font-weight:700;color:var(--dim)}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:12px;margin-bottom:12px}
-.card>h2{margin:0 0 10px;font-size:15px;font-weight:900;display:flex;align-items:center;gap:8px;padding-left:10px;border-left:4px solid var(--accent)}
-.card>h2 .n{font:800 12px 'Orbitron',sans-serif;color:var(--accent)}
-details.card>summary{list-style:none;cursor:pointer;margin:0;font-size:15px;font-weight:900;display:flex;align-items:center;gap:8px;padding-left:10px;border-left:4px solid var(--accent)}
-details.card>summary::-webkit-details-marker{display:none}
-details.card>summary::after{content:'▼';margin-left:auto;font-size:11px;color:var(--faint);transition:transform .2s}
-details.card[open]>summary::after{transform:rotate(180deg)}
-details.card[open]>summary{margin-bottom:10px}
+.app{max-width:760px;margin:0 auto;padding:0 0 calc(var(--navh) + 20px + env(safe-area-inset-bottom))}
+/* 上に固定する動画 */
+.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:8px 10px 6px;box-shadow:0 6px 10px -8px rgba(16,42,62,.25)}
+.ttl{display:flex;align-items:center;gap:8px;margin:0 2px 6px;font-size:13px;font-weight:900}
+.logo{width:20px;height:20px;border-radius:50%;background:conic-gradient(#7ee787,#3fd0ff,#8ab4f8,#b48cff,#ff4fd8,#ff7a7a,#ffb84f,#ffe14f,#7ee787);display:flex;align-items:center;justify-content:center;flex:none}
+.logo i{width:12px;height:12px;border-radius:50%;background:#fff;display:block}
+.stage{position:relative;width:100%;aspect-ratio:16/9;background:#0d1410;border-radius:10px;overflow:hidden;max-height:42vh;margin:0 auto}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage video{object-fit:contain}
+.stage .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9fb5a6;font-size:13px;text-align:center;padding:20px}
+.stage canvas.drag{touch-action:none;cursor:move}
+.ctl{display:flex;align-items:center;gap:6px;margin-top:6px}
+.ctl input[type=range]{flex:1}
+.tc{font:700 12px 'Orbitron',sans-serif;color:var(--accent);min-width:64px;text-align:right}
+.fs{display:flex;gap:4px;margin-top:2px}
+.fs .btn{flex:1;padding:4px 0;font-size:12px}
+/* 手順の見出し */
+.stepper{display:flex;gap:3px;padding:8px 10px 2px;overflow-x:auto;scrollbar-width:none}
+.stepper::-webkit-scrollbar{display:none}
+.stepper button{flex:1 0 auto;font:inherit;font-size:11.5px;font-weight:700;border:1px solid var(--border);background:var(--panel);color:var(--dim);border-radius:20px;padding:4px 6px;cursor:pointer;white-space:nowrap}
+.stepper button b{font:800 10.5px 'Orbitron',sans-serif;margin-right:3px}
+.stepper button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.stepper button.done{color:var(--accent);border-color:var(--line)}
+main{padding:8px 10px 0}
+.step{display:none;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:12px}
+.step.on{display:block}
+.step>h2{margin:0 0 4px;font-size:16px;font-weight:900;display:flex;align-items:center;gap:8px}
+.step>h2 .n{font:800 13px 'Orbitron',sans-serif;color:#fff;background:var(--accent);border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center}
+.lead{font-size:12.5px;color:var(--dim);margin:0 0 10px}
+/* 下の「戻る／次へ」 */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid var(--border);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.nav .in{max-width:760px;margin:0 auto;display:flex;gap:8px}
+.nav .btn{flex:1;font-size:15px;padding:11px 0}
+.nav .btn.pri{flex:2}
+/* 部品 */
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(max-width:460px){.grid{grid-template-columns:1fr}}
 .f{display:flex;flex-direction:column;gap:3px}
@@ -52,18 +73,9 @@ input[type=text]:focus,input[type=number]:focus,select:focus{outline:0;border-co
 .btn.big{font-size:16px;padding:12px 16px;width:100%;white-space:normal}
 .btn.sm{font-size:12px;padding:5px 9px;border-radius:8px}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.note{font-size:12px;color:var(--dim);margin:6px 0 0}
+.note{font-size:12px;color:var(--dim);margin:8px 0 0}
 .warn{font-size:12.5px;color:#8a4b00;background:#fff6e6;border:1px solid #ffe0a8;border-radius:10px;padding:8px 10px;margin:8px 0 0}
 .err{color:var(--danger)}
-/* プレビュー */
-.stage{position:relative;width:100%;aspect-ratio:16/9;background:#0d1410;border-radius:10px;overflow:hidden}
-.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
-.stage video{object-fit:contain}
-.stage .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9fb5a6;font-size:13px;text-align:center;padding:20px}
-.ctl{display:flex;align-items:center;gap:6px;margin-top:8px}
-.ctl input[type=range]{flex:1}
-.tc{font:700 13px 'Orbitron',sans-serif;color:var(--accent);min-width:92px;text-align:right}
-.steps{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
 input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent;width:100%}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--panel3)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--accent);margin-top:-8px;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
@@ -71,14 +83,19 @@ input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid #fff}
 /* タイミング */
 .tm{display:grid;grid-template-columns:1fr 104px 76px;gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}
-.of{display:grid;grid-template-columns:1fr auto 64px auto 64px;gap:6px;align-items:center;padding:7px 0;border-top:1px solid var(--border)}
-.of label{font-size:13px;font-weight:700}.of span{font-size:11.5px;color:var(--dim);white-space:nowrap}
-.of input{font:700 14px 'Orbitron',sans-serif;text-align:right;padding:6px 6px}
 .tm:first-of-type{border-top:0}
 .tm label{font-size:13px;font-weight:700}
 .tm label small{display:block;font-weight:400;color:var(--dim);font-size:11px}
 .tm input{font:700 15px 'Orbitron',sans-serif;color:var(--text);text-align:right;padding:6px 8px}
 .tm .bt{display:flex;gap:4px}
+.of{display:grid;grid-template-columns:1fr auto 64px auto 64px;gap:6px;align-items:center;padding:7px 0;border-top:1px solid var(--border)}
+.of label{font-size:13px;font-weight:700}.of span{font-size:11.5px;color:var(--dim);white-space:nowrap}
+.of input{font:700 14px 'Orbitron',sans-serif;text-align:right;padding:6px 6px}
+details.more{margin-top:10px;border-top:1px solid var(--border);padding-top:8px}
+details.more>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);list-style:none}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:'＋ '}
+details.more[open]>summary::before{content:'− '}
 /* スライダー */
 .sl{display:grid;grid-template-columns:118px 1fr 44px;gap:8px;align-items:center;padding:2px 0}
 .sl span{font-size:12.5px;font-weight:700;color:var(--dim)}
@@ -86,7 +103,6 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .seg{display:flex;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:3px;gap:2px}
 .seg button{flex:1;font:inherit;font-size:13px;font-weight:700;border:0;background:transparent;color:var(--dim);border-radius:8px;padding:6px 4px;cursor:pointer}
 .seg button.on{background:var(--panel);color:var(--accent);box-shadow:var(--shadow)}
-.sub{font-size:13px;font-weight:900;margin:12px 0 4px;color:var(--text)}
 /* 色 */
 .cl{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--border)}
 .cl:first-of-type{border-top:0}
@@ -100,109 +116,125 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .chip{font:inherit;font-size:12.5px;font-weight:700;border:1px solid var(--ctl);background:var(--panel);border-radius:20px;padding:5px 11px;cursor:pointer;display:flex;align-items:center;gap:6px}
 .chip i{width:14px;height:14px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+/* モザイク */
+.mzt{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--ctl);background:var(--panel);border-radius:20px;padding:5px 12px;cursor:pointer}
+.mzt.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.mzbox{margin-top:10px;padding-top:6px;border-top:1px solid var(--border)}
 /* 進み具合 */
 .prog{height:10px;border-radius:5px;background:var(--panel3);overflow:hidden;margin-top:8px}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .2s}
 .pmsg{font-size:12.5px;color:var(--dim);margin-top:4px;min-height:1.2em}
-.mzt{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--ctl);background:var(--panel);border-radius:20px;padding:5px 12px;cursor:pointer}
-.mzt.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.mzbox{margin-top:10px;padding-top:6px;border-top:1px solid var(--border)}
-.stage canvas.drag{touch-action:none;cursor:move}
 .res{margin-top:10px;display:none}
 .res.on{display:block}
 .res video{width:100%;border-radius:10px;background:#000;margin-top:8px}
 .found{font-size:12.5px;background:var(--panel2);border-radius:10px;padding:8px 10px;margin-top:8px;display:none}
 .found.on{display:block}
 .found b{font-family:'Orbitron',sans-serif;color:var(--accent)}
-footer{font-size:11px;color:var(--faint);text-align:center;margin-top:16px}
+footer{font-size:11px;color:var(--faint);text-align:center;margin-top:14px}
+/* 横に広い画面では、動画を左・手順を右に並べる */
+@media(min-width:960px){
+  .app{max-width:1280px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,1fr);gap:0 14px;padding:10px 14px calc(var(--navh) + 20px)}
+  .top{grid-row:1/4;align-self:start;top:10px;border-radius:14px;padding:10px;box-shadow:none}
+  .stage{max-height:none}
+  .stepper,main{padding-left:0;padding-right:0}
+  .nav .in{max-width:1280px;justify-content:flex-end}
+  .nav .btn{flex:0 0 160px}.nav .btn.pri{flex:0 0 220px}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header><div class="logo"><i></i></div><h1>maimai 手元動画エディタ<small>曲名・アーティスト・Lv・プレイヤー・楽曲画像を入れる</small></h1></header>
-
-<section class="card">
-  <h2><span class="n">1</span>素材</h2>
-  <div class="grid">
-    <label class="file" id="fVideo"><span class="ic">🎬</span><span><b>手元動画</b><small>タップして選ぶ</small></span><input type="file" accept="video/mp4,video/quicktime,video/*" id="inVideo"></label>
-    <label class="file" id="fJacket"><span class="ic">🖼</span><span><b>楽曲画像</b><small>タップして選ぶ</small></span><input type="file" accept="image/*" id="inJacket"></label>
+<div class="app">
+  <div class="top">
+    <div class="ttl"><span class="logo"><i></i></span>maimai 手元動画エディタ</div>
+    <div class="stage" id="stage">
+      <video id="vid" playsinline preload="auto"></video>
+      <canvas id="ov"></canvas>
+      <div class="ph" id="ph">① で手元動画を選ぶと、ここに映ります</div>
+    </div>
+    <div class="ctl">
+      <button class="btn sm" id="bPlay">▶</button>
+      <input type="range" id="seek" min="0" max="1" step="0.001" value="0">
+      <span class="tc" id="tcode">0:00.00</span>
+    </div>
+    <div class="fs">
+      <button class="btn sm" data-step="-1">−1秒</button><button class="btn sm" data-step="-0.0334">−1コマ</button>
+      <button class="btn sm" data-step="0.0334">+1コマ</button><button class="btn sm" data-step="1">+1秒</button>
+    </div>
   </div>
-  <div class="grid" style="margin-top:8px">
-    <label class="f"><span>曲名</span><input type="text" id="tTitle"></label>
-    <label class="f"><span>アーティスト</span><input type="text" id="tArtist"></label>
-    <label class="f"><span>Lv</span><input type="text" id="tLevel"></label>
-    <label class="f"><span>プレイヤー</span><input type="text" id="tPlayer"></label>
-  </div>
-</section>
 
-<section class="card">
-  <h2><span class="n">2</span>プレビュー</h2>
-  <div class="stage" id="stage">
-    <video id="vid" playsinline preload="auto"></video>
-    <canvas id="ov"></canvas>
-    <div class="ph" id="ph">手元動画を選ぶと、ここに映ります</div>
-  </div>
-  <div class="ctl">
-    <button class="btn sm" id="bPlay">▶</button>
-    <input type="range" id="seek" min="0" max="1" step="0.001" value="0">
-    <span class="tc" id="tcode">0:00.00</span>
-  </div>
-  <div class="steps">
-    <button class="btn sm" data-step="-1">−1秒</button><button class="btn sm" data-step="-0.0334">−1コマ</button>
-    <button class="btn sm" data-step="0.0334">+1コマ</button><button class="btn sm" data-step="1">+1秒</button>
-  </div>
-</section>
+  <nav class="stepper" id="stepper"></nav>
 
-<section class="card">
-  <h2><span class="n">3</span>タイミング</h2>
-  <button class="btn pri big" id="bDetect" disabled>自動で見つける（最初のノーツ・APマーク・置く場所）</button>
-  <div class="prog" id="dProg" hidden><i></i></div><div class="pmsg" id="dMsg"></div>
-  <div class="found" id="found"></div>
-  <p class="note">数字は素材動画の秒数です。プレビューを動かして「今」を押すと、その位置が入ります。「▶」でその位置に飛びます。</p>
-  <div id="timing"></div>
-  <div class="sub">出る・消えるのずらし（秒、マイナスで早く）</div>
-  <div id="offsets"></div>
-</section>
+  <main>
+    <section class="step" data-name="素材">
+      <h2><span class="n">1</span>素材を選ぶ</h2>
+      <p class="lead">手元動画と楽曲画像を選んで、曲の情報を入れてください。</p>
+      <div class="grid">
+        <label class="file" id="fVideo"><span class="ic">🎬</span><span><b>手元動画</b><small>タップして選ぶ</small></span><input type="file" accept="video/mp4,video/quicktime,video/*" id="inVideo"></label>
+        <label class="file" id="fJacket"><span class="ic">🖼</span><span><b>楽曲画像</b><small>タップして選ぶ</small></span><input type="file" accept="image/*" id="inJacket"></label>
+      </div>
+      <div class="grid" style="margin-top:8px">
+        <label class="f"><span>曲名</span><input type="text" id="tTitle"></label>
+        <label class="f"><span>アーティスト</span><input type="text" id="tArtist"></label>
+        <label class="f"><span>Lv</span><input type="text" id="tLevel"></label>
+        <label class="f"><span>プレイヤー</span><input type="text" id="tPlayer"></label>
+      </div>
+    </section>
 
-<details class="card" open>
-  <summary><span class="n" style="font:800 12px Orbitron,sans-serif;color:var(--accent)">4</span>位置と大きさ</summary>
-  <div class="row" style="margin-bottom:8px"><span style="font-size:12.5px;font-weight:700;color:var(--dim)">置く側</span>
-    <div class="seg" id="sideSeg" style="flex:1"><button data-v="auto">自動</button><button data-v="left">左</button><button data-v="right">右</button></div></div>
-  <div id="layout"></div>
-  <div class="row" style="margin-top:8px"><button class="btn sm" id="bResetLayout">位置と大きさを最初に戻す</button></div>
-</details>
+    <section class="step" data-name="タイミング">
+      <h2><span class="n">2</span>タイミング</h2>
+      <p class="lead">まず「自動で見つける」を押してください。上の動画で確かめて、ずれていたら動画を止めて「今」を押すと直せます。</p>
+      <button class="btn pri big" id="bDetect" disabled>自動で見つける</button>
+      <div class="prog" id="dProg" hidden><i></i></div><div class="pmsg" id="dMsg"></div>
+      <div class="found" id="found"></div>
+      <div id="timing" style="margin-top:6px"></div>
+      <details class="more"><summary>文字・楽曲画像・Player の出る／消えるを個別にずらす</summary>
+        <p class="note" style="margin-top:4px">秒数で入れます。マイナスで早く、プラスで遅くなります。</p>
+        <div id="offsets"></div>
+      </details>
+    </section>
 
-<details class="card" open>
-  <summary><span class="n" style="font:800 12px Orbitron,sans-serif;color:var(--accent)">5</span>文字の色</summary>
-  <div class="presets" id="presets"></div>
-  <div id="colors"></div>
-  <p class="note">文字の加工（光の付き方）は固定です。変えられるのは色だけです。グラデーションは上から下に変わります。</p>
-</details>
+    <section class="step" data-name="位置">
+      <h2><span class="n">3</span>位置と大きさ</h2>
+      <p class="lead">上の動画を見ながら動かしてください。</p>
+      <div class="row" style="margin-bottom:8px"><span style="font-size:12.5px;font-weight:700;color:var(--dim)">置く側</span>
+        <div class="seg" id="sideSeg" style="flex:1"><button data-v="auto">自動</button><button data-v="left">左</button><button data-v="right">右</button></div></div>
+      <div id="layout"></div>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="bResetLayout">最初に戻す</button></div>
+    </section>
 
-<details class="card" open id="mzCard">
-  <summary><span class="n" style="font:800 12px Orbitron,sans-serif;color:var(--accent)">6</span>モザイク（すりガラス）</summary>
-  <div class="row" id="mzTabs"></div>
-  <button class="btn" id="bMzAdd" style="margin-top:8px">＋ モザイクを足す</button>
-  <div id="mzEdit"></div>
-  <p class="note">選んでいるモザイクは、プレビューの上で指でなぞると動かせます。点線の枠は書き出しには出ません。</p>
-</details>
+    <section class="step" data-name="色">
+      <h2><span class="n">4</span>文字の色</h2>
+      <p class="lead">文字の加工（光の付き方）は固定で、変えられるのは色だけです。グラデーションは上から下に変わります。</p>
+      <div class="presets" id="presets"></div>
+      <div id="colors"></div>
+    </section>
 
-<section class="card">
-  <h2><span class="n">7</span>書き出し</h2>
-  <div class="grid">
-    <label class="f"><span>画質</span><select id="oRes"><option value="1080">1080p（おすすめ）</option><option value="src">元の動画のまま</option></select></label>
-    <label class="f"><span>ファイルの大きさ</span><select id="oRate"><option value="12">高画質（3分で約270MB）</option><option value="8" selected>標準（3分で約180MB）</option><option value="5">軽め（3分で約110MB）</option></select></label>
-  </div>
-  <button class="btn pri big" id="bExport" style="margin-top:10px" disabled>動画を書き出す</button>
-  <div class="prog" id="eProg" hidden><i></i></div><div class="pmsg" id="eMsg"></div>
-  <div class="res" id="res">
-    <div class="row"><button class="btn pri" id="bSave">保存する</button><button class="btn" id="bShare" hidden>共有・写真に保存</button></div>
-    <video id="outVid" controls playsinline></video>
-  </div>
-  <div class="warn" id="noCodec" hidden>このブラウザは動画の書き出しに対応していません。iPhone は iOS 16.4 以降の Safari、Android は Chrome の最新版で開いてください。</div>
-</section>
-<footer>動画は端末の中だけで処理され、どこにも送られません。</footer>
+    <section class="step" data-name="モザイク" id="mzCard">
+      <h2><span class="n">5</span>モザイク（すりガラス）</h2>
+      <p class="lead">いらなければ、そのまま「次へ」で大丈夫です。選んでいるモザイクは、上の動画を指でなぞると動かせます（点線の枠は書き出しに出ません）。</p>
+      <div class="row" id="mzTabs"></div>
+      <button class="btn" id="bMzAdd" style="margin-top:8px">＋ モザイクを足す</button>
+      <div id="mzEdit"></div>
+    </section>
+
+    <section class="step" data-name="書き出し">
+      <h2><span class="n">6</span>書き出し</h2>
+      <div class="grid">
+        <label class="f"><span>画質</span><select id="oRes"><option value="1080">1080p（おすすめ）</option><option value="src">元の動画のまま</option></select></label>
+        <label class="f"><span>ファイルの大きさ</span><select id="oRate"><option value="12">高画質（3分で約270MB）</option><option value="8" selected>標準（3分で約180MB）</option><option value="5">軽め（3分で約110MB）</option></select></label>
+      </div>
+      <button class="btn pri big" id="bExport" style="margin-top:10px" disabled>動画を書き出す</button>
+      <div class="prog" id="eProg" hidden><i></i></div><div class="pmsg" id="eMsg"></div>
+      <div class="res" id="res">
+        <div class="row"><button class="btn pri" id="bSave">保存する</button><button class="btn" id="bShare" hidden>共有・写真に保存</button></div>
+        <video id="outVid" controls playsinline></video>
+      </div>
+      <div class="warn" id="noCodec" hidden>このブラウザは動画の書き出しに対応していません。iPhone は iOS 16.4 以降の Safari、Android は Chrome の最新版で開いてください。</div>
+      <footer>動画は端末の中だけで処理され、どこにも送られません。</footer>
+    </section>
+  </main>
 </div>
+<div class="nav"><div class="in"><button class="btn" id="bBack">戻る</button><button class="btn pri" id="bNext">次へ</button></div></div>
 <script src="vendor/mp4box.all.min.js"></script>
 <script src="vendor/mp4-muxer.js"></script>
 <script src="app.js"></script>

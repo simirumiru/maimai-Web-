@@ -362,7 +362,7 @@ function tick() {
     var t = vid.currentTime || 0;
     if (S.mz.length && vid.videoWidth && vid.readyState >= 2) drawMosaics(octx, vid, vid.videoWidth, vid.videoHeight, t, r.x, r.y, r.w, r.h);
     drawOverlay(octx, PV.L, t, r.x, r.y);
-    if (mzSel >= 0 && S.mz[mzSel] && $('mzCard').open) {
+    if (mzSel >= 0 && S.mz[mzSel] && mzActive()) {
       var mm = S.mz[mzSel], bw = mm.w * r.w, bh = mm.h * r.h, bx = r.x + mm.x * r.w - bw / 2, by = r.y + mm.y * r.h - bh / 2;
       octx.save(); octx.setLineDash([8, 6]); octx.lineWidth = 2; octx.strokeStyle = mzAlpha(mm, t) > 0 ? '#7ee787' : 'rgba(255,255,255,.7)';
       if (mm.shape === 'ellipse') { octx.beginPath(); octx.ellipse(bx + bw / 2, by + bh / 2, bw / 2, bh / 2, 0, 0, Math.PI * 2); octx.stroke(); } else octx.strokeRect(bx, by, bw, bh);
@@ -464,6 +464,39 @@ function buildColors() {
 function jump(t) { vid.currentTime = Math.max(0, Math.min(vid.duration || 0, t)); }
 
 
+
+// ------------------------------------------------------------ 手順（1つずつ進める）
+var steps = Array.prototype.slice.call(document.querySelectorAll('.step')), cur = 0, seen = [true];
+function mzActive() { return steps[cur] && steps[cur].id === 'mzCard'; }
+function buildStepper() {
+  var sp = $('stepper'); sp.innerHTML = '';
+  steps.forEach(function (st, i) {
+    var b = el('button', { class: (i === cur ? 'on' : seen[i] ? 'done' : ''), html: '<b>' + (i + 1) + '</b>' + st.dataset.name });
+    b.onclick = function () { goStep(i); }; sp.appendChild(b);
+  });
+}
+function goStep(i) {
+  if (i > 0 && !videoFile) { alert('先に手元動画を選んでください'); return; }
+  cur = Math.max(0, Math.min(steps.length - 1, i)); seen[cur] = true;
+  steps.forEach(function (st, k) { st.classList.toggle('on', k === cur); });
+  $('bBack').disabled = cur === 0;
+  $('bNext').textContent = cur === steps.length - 1 ? '最初の手順へ' : '次へ';
+  buildStepper();
+  ov.classList.toggle('drag', mzActive() && mzSel >= 0 && !!S.mz[mzSel]);
+  // その手順で見たい場面に動画を動かす
+  if (videoFile && vid.duration) {
+    var name = steps[cur].dataset.name;
+    vid.pause();
+    if (name === 'タイミング') jump(T.tIn);
+    else if (name === '位置' || name === '色') jump(Math.min(T.tOut - 0.5, T.tIn + 2.5));
+    else if (name === 'モザイク' && S.mz[mzSel]) { var m = S.mz[mzSel]; if (vid.currentTime < m.t0 || vid.currentTime > m.t1) jump(m.t0 + 0.5); }
+  }
+  var top = document.querySelector('main').getBoundingClientRect().top + window.scrollY - document.querySelector('.top').offsetHeight - 8;
+  if (window.innerWidth < 960 && window.scrollY > top) window.scrollTo(0, Math.max(0, top));
+}
+$('bBack').onclick = function () { goStep(cur - 1); };
+$('bNext').onclick = function () { goStep(cur === steps.length - 1 ? 0 : cur + 1); };
+
 // ------------------------------------------------------------ モザイクの画面
 var MZ_UI = [['str', '濃さ', 0, 100, 1, '%'], ['w', '横の大きさ', 0.02, 1, 0.005, 'pct'], ['h', '縦の大きさ', 0.02, 1, 0.005, 'pct'],
   ['x', '横の場所', 0, 1, 0.002, 'pct'], ['y', '縦の場所', 0, 1, 0.002, 'pct'], ['fe', 'ふちのぼかし', 0, 100, 1, '%']];
@@ -477,7 +510,7 @@ function buildMosaic() {
     tabs.appendChild(el('button', { class: 'mzt' + (i === mzSel ? ' on' : ''), text: 'モザイク' + (i + 1), onclick: function () { mzSel = i; buildMosaic(); } }));
   });
   var box = $('mzEdit'); box.innerHTML = '';
-  ov.classList.toggle('drag', mzSel >= 0 && !!S.mz[mzSel]);
+  ov.classList.toggle('drag', mzActive() && mzSel >= 0 && !!S.mz[mzSel]);
   var m = S.mz[mzSel]; if (!m) return;
   var wrap = el('div', { class: 'mzbox' });
   var seg = el('div', { class: 'seg', style: 'margin-bottom:6px' });
@@ -506,15 +539,14 @@ function buildMosaic() {
   box.appendChild(wrap);
 }
 function syncMzSliders() { var m = S.mz[mzSel]; if (!m) return; ['x', 'y'].forEach(function (k) { var r = $('mz_' + k); if (r) { r.value = m[k]; r.dispatchEvent(new Event('input')); } }); }
-$('bMzAdd').onclick = function () { S.mz.push(newMosaic()); mzSel = S.mz.length - 1; $('mzCard').open = true; save(); buildMosaic(); };
-$('mzCard').addEventListener('toggle', function () { ov.classList.toggle('drag', this.open && mzSel >= 0 && !!S.mz[mzSel]); });
+$('bMzAdd').onclick = function () { S.mz.push(newMosaic()); mzSel = S.mz.length - 1; save(); buildMosaic(); var m = S.mz[mzSel]; if (vid.currentTime < m.t0 || vid.currentTime > m.t1) jump(m.t0 + 0.5); };
 // プレビューの上で指でなぞって動かす（押した所にモザイクがあればそれを選ぶ）
 (function () {
   var drag = null;
   function pos(e) { var b = ov.getBoundingClientRect(), r = contentRect(), dpr = ov.width / b.width; return { x: ((e.clientX - b.left) * dpr - r.x) / r.w, y: ((e.clientY - b.top) * dpr - r.y) / r.h }; }
   function hit(p) { for (var i = S.mz.length - 1; i >= 0; i--) { var m = S.mz[i]; if (Math.abs(p.x - m.x) <= m.w / 2 && Math.abs(p.y - m.y) <= m.h / 2) return i; } return -1; }
   ov.addEventListener('pointerdown', function (e) {
-    if (!$('mzCard').open || !S.mz.length) return;
+    if (!mzActive() || !S.mz.length) return;
     var p = pos(e), h = hit(p);
     if (h >= 0 && h !== mzSel) { mzSel = h; buildMosaic(); }
     if (mzSel < 0 || !S.mz[mzSel]) return;
@@ -885,7 +917,7 @@ async function audioReencode(m, cutS, cutE, acfg) { // 最初の暗転に合わ�
 }
 
 // ------------------------------------------------------------ はじめ
-buildTiming(); buildLayout(); buildColors(); buildMosaic(); updateButtons();
+buildTiming(); buildLayout(); buildColors(); buildMosaic(); updateButtons(); goStep(0);
 requestAnimationFrame(tick);
-window.__handcam = { buildMosaic: buildMosaic, S: S, get T() { return T; }, get A() { return A; }, setT: function (o) { Object.assign(T, o); refreshTiming(); }, buildElements: buildElements, fontsReady: fontsReady };
+window.__handcam = { goStep: goStep, buildMosaic: buildMosaic, S: S, get T() { return T; }, get A() { return A; }, setT: function (o) { Object.assign(T, o); refreshTiming(); }, buildElements: buildElements, fontsReady: fontsReady };
 })();
