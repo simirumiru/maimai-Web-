@@ -17,7 +17,10 @@
   --shadow:0 1px 2px rgba(16,42,62,.06),0 2px 8px rgba(16,42,62,.05);--navh:64px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{margin:0;background:var(--bg);color:var(--text);overflow-x:hidden}
+/* overflow-x:hidden だと動画が上に固定されなくなる（sticky が効かない）ので clip にする */
+html,body{margin:0;background:var(--bg);color:var(--text);overflow-x:clip}
+html{touch-action:manipulation}
+button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 body{font:15px/1.6 'Noto Sans JP',system-ui,sans-serif;-webkit-text-size-adjust:100%}
 .app{max-width:760px;margin:0 auto;padding:0 0 calc(var(--navh) + 20px + env(safe-area-inset-bottom))}
 /* 上に固定する動画 */
@@ -29,12 +32,15 @@ body{font:15px/1.6 'Noto Sans JP',system-ui,sans-serif;-webkit-text-size-adjust:
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .stage video{object-fit:contain}
 .stage .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9fb5a6;font-size:13px;text-align:center;padding:20px}
+.stage canvas{cursor:pointer}
 .stage canvas.drag{touch-action:none;cursor:move}
-.ctl{display:flex;align-items:center;gap:6px;margin-top:6px}
+.ctl{display:flex;align-items:center;gap:8px;margin-top:2px}
 .ctl input[type=range]{flex:1}
 .tc{font:700 12px 'Orbitron',sans-serif;color:var(--accent);min-width:64px;text-align:right}
-.fs{display:flex;gap:4px;margin-top:2px}
-.fs .btn{flex:1;padding:4px 0;font-size:12px}
+.fs{display:flex;gap:5px}
+.fs .btn{flex:1;padding:0;height:38px;font-size:12.5px}
+.fs .btn.play{flex:1.25;background:var(--accent);border-color:var(--accent);color:#fff;font-size:15px}
+.stage .tip{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(0,0,0,.62);color:#fff;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap;pointer-events:none}
 /* 手順の見出し */
 .stepper{display:flex;gap:3px;padding:8px 10px 2px;overflow-x:auto;scrollbar-width:none}
 .stepper::-webkit-scrollbar{display:none}
@@ -82,24 +88,33 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--panel3)}
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid #fff}
 /* タイミング */
-.tm{display:grid;grid-template-columns:1fr 104px 76px;gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}
+.tm{display:grid;grid-template-columns:1fr 112px;gap:6px 8px;align-items:center;padding:9px 0;border-top:1px solid var(--border)}
 .tm:first-of-type{border-top:0}
-.tm label{font-size:13px;font-weight:700}
+.tm label{font-size:13.5px;font-weight:700}
 .tm label small{display:block;font-weight:400;color:var(--dim);font-size:11px}
-.tm input{font:700 15px 'Orbitron',sans-serif;color:var(--text);text-align:right;padding:6px 8px}
-.tm .bt{display:flex;gap:4px}
-.of{display:grid;grid-template-columns:1fr auto 64px auto 64px;gap:6px;align-items:center;padding:7px 0;border-top:1px solid var(--border)}
+.tm input{font:700 16px 'Orbitron',sans-serif;color:var(--text);text-align:right;padding:7px 8px}
+.tm .bt{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:5px}
+.tm .bt .btn{height:38px;padding:0;font-size:13px}
+.tm .bt .btn.now{background:var(--soft);border-color:var(--line);color:var(--accent)}
+.of{display:grid;grid-template-columns:1fr auto 70px auto 70px;gap:6px;align-items:center;padding:7px 0;border-top:1px solid var(--border)}
 .of label{font-size:13px;font-weight:700}.of span{font-size:11.5px;color:var(--dim);white-space:nowrap}
-.of input{font:700 14px 'Orbitron',sans-serif;text-align:right;padding:6px 6px}
+.of input{font:700 16px 'Orbitron',sans-serif;text-align:right;padding:6px 6px}
 details.more{margin-top:10px;border-top:1px solid var(--border);padding-top:8px}
 details.more>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);list-style:none}
 details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::before{content:'＋ '}
 details.more[open]>summary::before{content:'− '}
 /* スライダー */
-.sl{display:grid;grid-template-columns:118px 1fr 44px;gap:8px;align-items:center;padding:2px 0}
+.sl{display:grid;grid-template-columns:118px 34px 1fr 34px 48px;gap:6px;align-items:center;padding:3px 0}
 .sl span{font-size:12.5px;font-weight:700;color:var(--dim)}
 .sl output{font:700 12px 'Orbitron',sans-serif;color:var(--accent);text-align:right}
+.sl .pm{width:34px;height:34px;padding:0;font-size:18px;line-height:1;border-radius:50%;color:var(--accent)}
+@media(max-width:600px){
+  .sl{grid-template-columns:38px 1fr 38px;grid-template-areas:"l l v" "m r p";gap:0 8px;padding:6px 0 4px;border-top:1px solid var(--border)}
+  .sl:first-child{border-top:0}
+  .sl span{grid-area:l}.sl output{grid-area:v}.sl input{grid-area:r}.sl .pm{width:38px;height:38px}
+  .sl .pm.m{grid-area:m}.sl .pm.p{grid-area:p}
+}
 .seg{display:flex;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:3px;gap:2px}
 .seg button{flex:1;font:inherit;font-size:13px;font-weight:700;border:0;background:transparent;color:var(--dim);border-radius:8px;padding:6px 4px;cursor:pointer}
 .seg button.on{background:var(--panel);color:var(--accent);box-shadow:var(--shadow)}
@@ -131,6 +146,16 @@ details.more[open]>summary::before{content:'− '}
 .found.on{display:block}
 .found b{font-family:'Orbitron',sans-serif;color:var(--accent)}
 footer{font-size:11px;color:var(--faint);text-align:center;margin-top:14px}
+@media(max-width:959px){
+  .ttl{display:none}
+  .top{padding-top:calc(6px + env(safe-area-inset-top))}
+  body.typing .top{position:relative}
+  .stepper button{padding:6px 8px;font-size:12px}
+  .btn.sm{padding:8px 11px;font-size:13px}
+  .seg button{padding:9px 4px}
+  .chip{padding:8px 12px}
+  .mzt{padding:8px 14px}
+}
 /* 横に広い画面では、動画を左・手順を右に並べる */
 @media(min-width:960px){
   .app{max-width:1280px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,1fr);gap:0 14px;padding:10px 14px calc(var(--navh) + 20px)}
@@ -150,15 +175,16 @@ footer{font-size:11px;color:var(--faint);text-align:center;margin-top:14px}
       <video id="vid" playsinline preload="auto"></video>
       <canvas id="ov"></canvas>
       <div class="ph" id="ph">① で手元動画を選ぶと、ここに映ります</div>
+      <div class="tip" id="tip" hidden></div>
     </div>
     <div class="ctl">
-      <button class="btn sm" id="bPlay">▶</button>
-      <input type="range" id="seek" min="0" max="1" step="0.001" value="0">
+      <input type="range" id="seek" min="0" max="1" step="0.001" value="0" aria-label="再生位置">
       <span class="tc" id="tcode">0:00.00</span>
     </div>
     <div class="fs">
-      <button class="btn sm" data-step="-1">−1秒</button><button class="btn sm" data-step="-0.0334">−1コマ</button>
-      <button class="btn sm" data-step="0.0334">+1コマ</button><button class="btn sm" data-step="1">+1秒</button>
+      <button class="btn" data-step="-1">−1秒</button><button class="btn" data-step="-0.0334">−1コマ</button>
+      <button class="btn play" id="bPlay" aria-label="再生・一時停止">▶</button>
+      <button class="btn" data-step="0.0334">+1コマ</button><button class="btn" data-step="1">+1秒</button>
     </div>
   </div>
 
@@ -182,7 +208,7 @@ footer{font-size:11px;color:var(--faint);text-align:center;margin-top:14px}
 
     <section class="step" data-name="タイミング">
       <h2><span class="n">2</span>タイミング</h2>
-      <p class="lead">まず「自動で見つける」を押してください。上の動画で確かめて、ずれていたら動画を止めて「今」を押すと直せます。</p>
+      <p class="lead">まず「自動で見つける」を押してください。上の動画で確かめて、ずれていたら動画を止めて「今」を押すか、−／＋1コマで少しずつ直せます。</p>
       <button class="btn pri big" id="bDetect" disabled>自動で見つける</button>
       <div class="prog" id="dProg" hidden><i></i></div><div class="pmsg" id="dMsg"></div>
       <div class="found" id="found"></div>
@@ -195,7 +221,7 @@ footer{font-size:11px;color:var(--faint);text-align:center;margin-top:14px}
 
     <section class="step" data-name="位置">
       <h2><span class="n">3</span>位置と大きさ</h2>
-      <p class="lead">上の動画を見ながら動かしてください。</p>
+      <p class="lead">上の動画の文字・楽曲画像・Player を指でなぞると、その場所に動かせます。2本の指で広げる・縮めると大きさが変わります。細かい調整は下のつまみと −／＋ で。</p>
       <div class="row" style="margin-bottom:8px"><span style="font-size:12.5px;font-weight:700;color:var(--dim)">置く側</span>
         <div class="seg" id="sideSeg" style="flex:1"><button data-v="auto">自動</button><button data-v="left">左</button><button data-v="right">右</button></div></div>
       <div id="layout"></div>
@@ -211,7 +237,7 @@ footer{font-size:11px;color:var(--faint);text-align:center;margin-top:14px}
 
     <section class="step" data-name="モザイク" id="mzCard">
       <h2><span class="n">5</span>モザイク（すりガラス）</h2>
-      <p class="lead">いらなければ、そのまま「次へ」で大丈夫です。選んでいるモザイクは、上の動画を指でなぞると動かせます（点線の枠は書き出しに出ません）。</p>
+      <p class="lead">いらなければ、そのまま「次へ」で大丈夫です。選んでいるモザイクは、上の動画を指でなぞると動き、2本の指で広げる・縮めると大きさが変わります（点線の枠は書き出しに出ません）。</p>
       <div class="row" id="mzTabs"></div>
       <button class="btn" id="bMzAdd" style="margin-top:8px">＋ モザイクを足す</button>
       <div id="mzEdit"></div>

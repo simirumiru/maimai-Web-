@@ -398,20 +398,61 @@ function el(tag, attrs, kids) {
   (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
   return e;
 }
+// 押しっぱなしにすると、くり返し効くボタン（スマホで細かく合わせやすくする）
+function hold(btn, fn) {
+  var t1 = null, t2 = null;
+  function stop() { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; }
+  btn.addEventListener('pointerdown', function (e) {
+    if (e.button > 0) return; e.preventDefault(); stop(); fn();
+    t1 = setTimeout(function () { t2 = setInterval(fn, 70); }, 420);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, stop); });
+  btn.addEventListener('click', function (e) { if (e.detail === 0) fn(); }); // キーボードで押したとき
+  btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  return btn;
+}
+// つまみ（−／＋ ボタン付き）。get/set で値を読み書きする
+function slider(o) {
+  var r = el('input', { type: 'range', min: o.min, max: o.max, step: o.step, 'aria-label': o.label }), out = el('output');
+  var show = function () { out.textContent = o.fmt ? o.fmt(o.get()) : o.get(); };
+  var set = function (v) { v = Math.max(+o.min, Math.min(+o.max, v)); v = +(Math.round(v / o.step) * o.step).toFixed(4); o.set(v); r.value = v; show(); };
+  r.value = o.get(); show();
+  r.addEventListener('input', function () { o.set(+r.value); show(); });
+  var bs = o.nudge || o.step;
+  var row = el('div', { class: 'sl' }, [el('span', { text: o.label }),
+    hold(el('button', { class: 'btn pm m', text: '−', 'aria-label': o.label + 'を減らす' }), function () { set(o.get() - bs); }), r,
+    hold(el('button', { class: 'btn pm p', text: '＋', 'aria-label': o.label + 'を増やす' }), function () { set(o.get() + bs); }), out]);
+  row._sync = function () { r.value = o.get(); show(); };
+  return row;
+}
+var FR = 1 / 30; // 1コマ（−／＋1コマで動かす量）
+// 時刻の行：数字・「−1コマ」「今」「+1コマ」「見る」
+function timeRow(label, sub, get, set, seeAt) {
+  var inp = el('input', { type: 'number', step: '0.01', inputmode: 'decimal' });
+  var show = function () { inp.value = (+get()).toFixed(2); };
+  show();
+  inp.addEventListener('change', function () { var v = parseFloat(inp.value); if (!isNaN(v)) set(Math.max(0, v)); show(); });
+  var nudge = function (d) { vid.pause(); set(Math.max(0, +(get() + d).toFixed(3))); show(); jump(get()); };
+  var row = el('div', { class: 'tm' }, [el('label', { html: label + '<small>' + sub + '</small>' }), inp]);
+  if (seeAt) row.appendChild(el('div', { class: 'bt' }, [
+    hold(el('button', { class: 'btn', text: '−1コマ' }), function () { nudge(-FR); }),
+    el('button', { class: 'btn now', text: '今', onclick: function () { vid.pause(); set(+(vid.currentTime || 0).toFixed(3)); show(); } }),
+    hold(el('button', { class: 'btn', text: '+1コマ' }), function () { nudge(FR); }),
+    el('button', { class: 'btn', text: '▶ 見る', onclick: function () { jump(seeAt()); vid.play(); } })]));
+  row._sync = show;
+  return row;
+}
 var TIMING_UI = [['cutStart', '動画の始まり', 'ここから書き出す'], ['tIn', '情報が入り始める', '最初のノーツを処理した瞬間の少し前'],
   ['tOut', '情報が消え終わる', 'APマークが出る1秒前'], ['cutEnd', '動画の終わり', 'ここまで書き出す'], ['fade', '明るくなる長さ', '最初に暗いところから明るくなる秒数']];
+var timingRows = {};
 function buildTiming() {
   var box = $('timing'); box.innerHTML = '';
   TIMING_UI.forEach(function (d) {
-    var k = d[0], inp = el('input', { type: 'number', step: '0.01', inputmode: 'decimal', id: 'tm_' + k });
-    inp.value = T[k].toFixed(2);
-    inp.addEventListener('change', function () { var v = parseFloat(inp.value); if (!isNaN(v)) { T[k] = Math.max(0, v); inp.value = T[k].toFixed(2); } });
-    var bt = el('div', { class: 'bt' });
-    if (k !== 'fade') {
-      bt.appendChild(el('button', { class: 'btn sm', text: '今', onclick: function () { T[k] = +vid.currentTime.toFixed(2); inp.value = T[k].toFixed(2); } }));
-      bt.appendChild(el('button', { class: 'btn sm', text: '▶', onclick: function () { jump(k === 'tOut' ? T[k] - 1.5 : T[k]); } }));
-    }
-    box.appendChild(el('div', { class: 'tm' }, [el('label', { html: d[1] + '<small>' + d[2] + '</small>' }), inp, bt]));
+    var k = d[0];
+    var row = k === 'fade'
+      ? timeRow(d[1], d[2], function () { return T[k]; }, function (v) { T[k] = Math.min(v, 10); }, null)
+      : timeRow(d[1], d[2], function () { return T[k]; }, function (v) { T[k] = v; }, function () { return k === 'tOut' ? T[k] - 1.5 : k === 'cutEnd' ? T[k] - 2 : T[k] - 0.3; });
+    timingRows[k] = row; box.appendChild(row);
   });
   var ob = $('offsets'); ob.innerHTML = '';
   GROUPS.forEach(function (g) {
@@ -422,17 +463,18 @@ function buildTiming() {
     ob.appendChild(el('div', { class: 'of' }, [el('label', { text: g[1] }), el('span', { text: '出る' }), mk('i'), el('span', { text: '消える' }), mk('o')]));
   });
 }
-function refreshTiming() { TIMING_UI.forEach(function (d) { var i = $('tm_' + d[0]); if (i) i.value = T[d[0]].toFixed(2); }); }
+function refreshTiming() { Object.keys(timingRows).forEach(function (k) { timingRows[k]._sync(); }); }
+var layoutRows = {};
 function buildLayout() {
-  var box = $('layout'); box.innerHTML = '';
+  var box = $('layout'); box.innerHTML = ''; layoutRows = {};
   LAYOUT_UI.forEach(function (d) {
-    var k = d[0], r = el('input', { type: 'range', min: d[2], max: d[3], step: d[4] }), o = el('output', { text: S.layout[k] });
-    r.value = S.layout[k];
-    r.addEventListener('input', function () { S.layout[k] = +r.value; o.textContent = r.value; rebuildPreview(); save(); });
-    box.appendChild(el('div', { class: 'sl' }, [el('span', { text: d[1] }), r, o]));
+    var k = d[0];
+    var row = slider({ label: d[1], min: d[2], max: d[3], step: d[4], get: function () { return S.layout[k]; }, set: function (v) { S.layout[k] = v; rebuildPreview(); save(); } });
+    layoutRows[k] = row; box.appendChild(row);
   });
   Array.prototype.forEach.call($('sideSeg').children, function (b) { b.classList.toggle('on', b.dataset.v === S.side); });
 }
+function syncLayout() { Object.keys(layoutRows).forEach(function (k) { layoutRows[k]._sync(); }); }
 function buildColors() {
   var pb = $('presets'); pb.innerHTML = '';
   PRESETS.forEach(function (p) {
@@ -480,9 +522,12 @@ function goStep(i) {
   cur = Math.max(0, Math.min(steps.length - 1, i)); seen[cur] = true;
   steps.forEach(function (st, k) { st.classList.toggle('on', k === cur); });
   $('bBack').disabled = cur === 0;
-  $('bNext').textContent = cur === steps.length - 1 ? '最初の手順へ' : '次へ';
   buildStepper();
-  ov.classList.toggle('drag', mzActive() && mzSel >= 0 && !!S.mz[mzSel]);
+  setDragMode();
+  var nx = steps[cur + 1];
+  $('bNext').textContent = nx ? '次へ：' + nx.dataset.name : '最初の手順へ';
+  if (videoFile && steps[cur].dataset.name === '位置') showTip('文字や楽曲画像を指で動かせます');
+  if (videoFile && steps[cur].dataset.name === 'モザイク' && S.mz[mzSel]) showTip('モザイクを指で動かせます');
   // その手順で見たい場面に動画を動かす
   if (videoFile && vid.duration) {
     var name = steps[cur].dataset.name;
@@ -510,7 +555,7 @@ function buildMosaic() {
     tabs.appendChild(el('button', { class: 'mzt' + (i === mzSel ? ' on' : ''), text: 'モザイク' + (i + 1), onclick: function () { mzSel = i; buildMosaic(); } }));
   });
   var box = $('mzEdit'); box.innerHTML = '';
-  ov.classList.toggle('drag', mzActive() && mzSel >= 0 && !!S.mz[mzSel]);
+  setDragMode();
   var m = S.mz[mzSel]; if (!m) return;
   var wrap = el('div', { class: 'mzbox' });
   var seg = el('div', { class: 'seg', style: 'margin-bottom:6px' });
@@ -518,19 +563,17 @@ function buildMosaic() {
     seg.appendChild(el('button', { class: m.shape === o[0] ? 'on' : '', text: o[1], onclick: function () { m.shape = o[0]; save(); buildMosaic(); } }));
   });
   wrap.appendChild(el('div', { class: 'row' }, [el('span', { style: 'font-size:12.5px;font-weight:700;color:var(--dim)', text: '形' }), el('div', { style: 'flex:1' }, [seg])]));
+  mzRows = {};
   MZ_UI.forEach(function (d) {
-    var k = d[0], r = el('input', { type: 'range', min: d[2], max: d[3], step: d[4], id: 'mz_' + k }), o = el('output');
-    var show = function () { o.textContent = d[5] === 'pct' ? Math.round(m[k] * 100) + '%' : Math.round(m[k]); };
-    r.value = m[k]; show();
-    r.addEventListener('input', function () { m[k] = +r.value; show(); save(); });
-    wrap.appendChild(el('div', { class: 'sl' }, [el('span', { text: d[1] }), r, o]));
+    var k = d[0];
+    var row = slider({ label: d[1], min: d[2], max: d[3], step: d[4], nudge: d[5] === 'pct' ? 0.01 : 1,
+      fmt: function (v) { return d[5] === 'pct' ? Math.round(v * 100) + '%' : Math.round(v); },
+      get: function () { return m[k]; }, set: function (v) { m[k] = v; save(); } });
+    mzRows[k] = row; wrap.appendChild(row);
   });
   [['t0', '出す', 'この時間から'], ['t1', '消す', 'この時間まで']].forEach(function (d) {
-    var k = d[0], inp = el('input', { type: 'number', step: '0.01', inputmode: 'decimal' }); inp.value = (+m[k]).toFixed(2);
-    inp.addEventListener('change', function () { var v = parseFloat(inp.value); if (!isNaN(v)) { m[k] = Math.max(0, v); save(); } inp.value = (+m[k]).toFixed(2); });
-    wrap.appendChild(el('div', { class: 'tm' }, [el('label', { html: d[1] + '<small>' + d[2] + '</small>' }), inp, el('div', { class: 'bt' }, [
-      el('button', { class: 'btn sm', text: '今', onclick: function () { m[k] = +(vid.currentTime || 0).toFixed(2); inp.value = m[k].toFixed(2); save(); } }),
-      el('button', { class: 'btn sm', text: '▶', onclick: function () { jump(m[k]); } })])]));
+    var k = d[0];
+    wrap.appendChild(timeRow(d[1], d[2], function () { return +m[k]; }, function (v) { m[k] = v; save(); }, function () { return k === 't1' ? m[k] - 1.5 : m[k]; }));
   });
   wrap.appendChild(el('div', { class: 'row', style: 'margin-top:6px' }, [
     el('button', { class: 'btn sm', text: '最初から最後まで出す', onclick: function () { m.t0 = +T.cutStart.toFixed(2); m.t1 = +T.cutEnd.toFixed(2); save(); buildMosaic(); } }),
@@ -538,27 +581,96 @@ function buildMosaic() {
     el('button', { class: 'btn sm', style: 'color:var(--danger)', text: '消す', onclick: function () { S.mz.splice(mzSel, 1); mzSel = Math.min(mzSel, S.mz.length - 1); save(); buildMosaic(); } })]));
   box.appendChild(wrap);
 }
-function syncMzSliders() { var m = S.mz[mzSel]; if (!m) return; ['x', 'y'].forEach(function (k) { var r = $('mz_' + k); if (r) { r.value = m[k]; r.dispatchEvent(new Event('input')); } }); }
+var mzRows = {};
+function syncMzSliders() { Object.keys(mzRows).forEach(function (k) { mzRows[k]._sync(); }); }
 $('bMzAdd').onclick = function () { S.mz.push(newMosaic()); mzSel = S.mz.length - 1; save(); buildMosaic(); var m = S.mz[mzSel]; if (vid.currentTime < m.t0 || vid.currentTime > m.t1) jump(m.t0 + 0.5); };
-// プレビューの上で指でなぞって動かす（押した所にモザイクがあればそれを選ぶ）
+// プレビューの上の指の操作
+//  ・軽くタップ：再生／一時停止
+//  ・「位置」の手順：文字・楽曲画像・Player をなぞって動かす、2本の指で大きさ
+//  ・「モザイク」の手順：モザイクをなぞって動かす、2本の指で大きさ
+function stepName() { return steps[cur] ? steps[cur].dataset.name : ''; }
+function showTip(msg) { var t = $('tip'); if (!videoFile) return; t.textContent = msg; t.hidden = false; clearTimeout(showTip.h); showTip.h = setTimeout(function () { t.hidden = true; }, 1600); }
 (function () {
-  var drag = null;
-  function pos(e) { var b = ov.getBoundingClientRect(), r = contentRect(), dpr = ov.width / b.width; return { x: ((e.clientX - b.left) * dpr - r.x) / r.w, y: ((e.clientY - b.top) * dpr - r.y) / r.h }; }
-  function hit(p) { for (var i = S.mz.length - 1; i >= 0; i--) { var m = S.mz[i]; if (Math.abs(p.x - m.x) <= m.w / 2 && Math.abs(p.y - m.y) <= m.h / 2) return i; } return -1; }
+  var pts = {}, g = null;
+  function pos(e) { var b = ov.getBoundingClientRect(), r = contentRect(), dpr = ov.width / b.width; return { x: ((e.clientX - b.left) * dpr - r.x) / r.w, y: ((e.clientY - b.top) * dpr - r.y) / r.h, sx: e.clientX, sy: e.clientY }; }
+  function mzHit(p) { for (var i = S.mz.length - 1; i >= 0; i--) { var m = S.mz[i]; if (Math.abs(p.x - m.x) <= m.w / 2 + 0.03 && Math.abs(p.y - m.y) <= m.h / 2 + 0.03) return i; } return -1; }
+  function elHit(p) { // 位置の手順：押した所にある部品（文字・楽曲画像・Player）
+    if (!PV) return null; var r = PV.r, x = p.x * r.w, y = p.y * r.h, best = null;
+    PV.L.els.forEach(function (e) { var pad = 10; if (x >= e.x - pad && x <= e.x + e.cv.width + pad && y >= e.y - pad && y <= e.y + e.cv.height + pad) best = e.g; });
+    return best;
+  }
+  function list() { return Object.keys(pts).map(function (k) { return pts[k]; }); }
+  function dist(a, b) { return Math.hypot(a.sx - b.sx, a.sy - b.sy); }
+  function startPinch() {
+    var l = list(); if (l.length < 2) return;
+    var d0 = Math.max(20, dist(l[0], l[1]));
+    if (g && g.kind === 'mz' && S.mz[mzSel]) g = { kind: 'mzPinch', d0: d0, w: S.mz[mzSel].w, h: S.mz[mzSel].h };
+    else if (g && g.kind === 'lay') g = { kind: 'layPinch', d0: d0, grp: g.grp, L: Object.assign({}, S.layout) };
+  }
   ov.addEventListener('pointerdown', function (e) {
-    if (!mzActive() || !S.mz.length) return;
-    var p = pos(e), h = hit(p);
-    if (h >= 0 && h !== mzSel) { mzSel = h; buildMosaic(); }
-    if (mzSel < 0 || !S.mz[mzSel]) return;
-    drag = { p: p, x: S.mz[mzSel].x, y: S.mz[mzSel].y }; ov.setPointerCapture(e.pointerId); e.preventDefault();
+    if (!videoFile) return;
+    var p = pos(e); pts[e.pointerId] = p;
+    try { ov.setPointerCapture(e.pointerId); } catch (x) {}
+    if (list().length >= 2) { startPinch(); e.preventDefault(); return; }
+    var n = stepName();
+    if (n === 'モザイク' && S.mz.length) {
+      var h = mzHit(p); if (h >= 0 && h !== mzSel) { mzSel = h; buildMosaic(); }
+      if (mzSel >= 0 && S.mz[mzSel]) { g = { kind: 'mz', p: p, x: S.mz[mzSel].x, y: S.mz[mzSel].y, moved: false }; e.preventDefault(); return; }
+    }
+    if (n === '位置') {
+      var grp = elHit(p);
+      if (grp) { g = { kind: 'lay', grp: grp, p: p, L: Object.assign({}, S.layout), moved: false }; e.preventDefault(); return; }
+    }
+    g = { kind: 'tap', p: p, moved: false };
   });
   ov.addEventListener('pointermove', function (e) {
-    if (!drag) return; var p = pos(e), m = S.mz[mzSel];
-    m.x = Math.max(0, Math.min(1, drag.x + p.x - drag.p.x)); m.y = Math.max(0, Math.min(1, drag.y + p.y - drag.p.y)); syncMzSliders();
+    if (!pts[e.pointerId]) return; var p = pos(e); pts[e.pointerId] = p;
+    if (!g) return;
+    if (g.p && Math.abs(p.sx - g.p.sx) + Math.abs(p.sy - g.p.sy) > 6) g.moved = true;
+    var l = list();
+    if (g.kind === 'mzPinch' && l.length >= 2) {
+      var k = dist(l[0], l[1]) / g.d0, m = S.mz[mzSel];
+      m.w = Math.max(0.02, Math.min(1, g.w * k)); m.h = Math.max(0.02, Math.min(1, g.h * k)); syncMzSliders();
+    } else if (g.kind === 'layPinch' && l.length >= 2) {
+      var k2 = dist(l[0], l[1]) / g.d0, L = S.layout, cl = function (v, a, b) { return Math.max(a, Math.min(b, Math.round(v))); };
+      if (g.grp === 'jacket') L.jSize = cl(g.L.jSize * k2, 80, 560);
+      else if (g.grp === 'player') L.pSize = cl(g.L.pSize * k2, 14, 80);
+      else { L.textSize = cl(g.L.textSize * k2, 14, 64); L.lineGap = cl(g.L.lineGap * k2, 18, 90); }
+      syncLayout(); rebuildPreview();
+    } else if (g.kind === 'mz') {
+      var mm = S.mz[mzSel]; if (!mm) return;
+      mm.x = Math.max(0, Math.min(1, g.x + p.x - g.p.x)); mm.y = Math.max(0, Math.min(1, g.y + p.y - g.p.y)); syncMzSliders();
+    } else if (g.kind === 'lay') {
+      // 動画の高さ 720 を基準にした大きさに直す
+      var dx = (p.x - g.p.x) * PV.r.w * 720 / PV.r.h, dy = (p.y - g.p.y) * 720, sg = sideNow() === 'left' ? 1 : -1, L2 = S.layout, c2 = function (v, a, b) { return Math.max(a, Math.min(b, Math.round(v))); };
+      if (g.grp === 'jacket') { L2.jX = c2(g.L.jX + sg * dx, -240, 240); L2.jTop = c2(g.L.jTop + dy, 0, 620); }
+      else {
+        var nm = c2(g.L.margin + sg * dx, 0, 240);
+        L2.margin = nm; L2.jX = c2(g.L.jX - (nm - g.L.margin), -240, 240); // 楽曲画像はその場に残す
+        if (g.grp === 'text') L2.textTop = c2(g.L.textTop + dy, 0, 300); else L2.pBottom = c2(g.L.pBottom - dy, 0, 400);
+      }
+      syncLayout(); rebuildPreview();
+    }
   });
-  ov.addEventListener('pointerup', function () { if (drag) { drag = null; save(); } });
-  ov.addEventListener('pointercancel', function () { drag = null; });
+  function end(e) {
+    var had = !!pts[e.pointerId]; delete pts[e.pointerId];
+    if (!had || !g) return;
+    if (list().length === 1 && (g.kind === 'mzPinch' || g.kind === 'layPinch')) { // 2本指の片方を離した：残りの指で続けて動かせるように
+      var q = list()[0];
+      g = g.kind === 'mzPinch' ? { kind: 'mz', p: q, x: S.mz[mzSel].x, y: S.mz[mzSel].y, moved: true } : { kind: 'lay', grp: g.grp, p: q, L: Object.assign({}, S.layout), moved: true };
+      save(); return;
+    }
+    if (list().length) return;
+    if (g.kind === 'tap' && !g.moved && e.type === 'pointerup') { if (vid.paused) vid.play(); else vid.pause(); }
+    if (g.kind !== 'tap') save();
+    g = null;
+  }
+  ov.addEventListener('pointerup', end); ov.addEventListener('pointercancel', end);
 })();
+function setDragMode() { // 指で動かせる手順では、画面のスクロールより指の操作を優先する
+  var n = stepName(), on = videoFile && (n === '位置' || (n === 'モザイク' && mzSel >= 0 && !!S.mz[mzSel]));
+  ov.classList.toggle('drag', !!on);
+}
 
 // ------------------------------------------------------------ 入力
 ['title', 'artist', 'level', 'player'].forEach(function (k) {
@@ -599,8 +711,11 @@ vid.addEventListener('pause', function () { $('bPlay').textContent = '▶'; });
 $('seek').addEventListener('input', function () { seeking = true; if (vid.duration) vid.currentTime = this.value * vid.duration; });
 $('seek').addEventListener('change', function () { seeking = false; });
 Array.prototype.forEach.call(document.querySelectorAll('[data-step]'), function (b) {
-  b.onclick = function () { vid.pause(); jump((vid.currentTime || 0) + parseFloat(b.dataset.step)); };
+  hold(b, function () { vid.pause(); jump((vid.currentTime || 0) + parseFloat(b.dataset.step)); });
 });
+// 文字を入力している間は、動画を上に固定しない（キーボードで入力欄が隠れないように）
+document.addEventListener('focusin', function (e) { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'file' && e.target.type !== 'checkbox' && e.target.type !== 'color') document.body.classList.add('typing'); });
+document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) document.body.classList.remove('typing'); }, 50); });
 window.addEventListener('resize', rebuildPreview);
 var canCodec = typeof VideoDecoder !== 'undefined' && typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 if (!canCodec) $('noCodec').hidden = false;
