@@ -504,6 +504,17 @@ function buildColors() {
   });
 }
 function jump(t) { vid.currentTime = Math.max(0, Math.min(vid.duration || 0, t)); }
+// iPhone の Safari は、一度も再生していない動画は止めたまま動かしても絵が出ない（黒いまま）。
+// 動画を選んだら、音を消して一瞬だけ再生して止め、絵が出る状態にしておく。
+function primeVideo() {
+  var wasMuted = vid.muted;
+  vid.muted = true; vid.setAttribute('muted', '');
+  try { vid.load(); } catch (e) {}
+  var done = function () { vid.muted = wasMuted; vid.removeAttribute('muted'); };
+  var p = vid.play();
+  if (p && p.then) p.then(function () { vid.pause(); jump(vid.currentTime || 0); done(); }).catch(done);
+  else { vid.pause(); done(); }
+}
 
 
 
@@ -686,6 +697,7 @@ $('inVideo').addEventListener('change', function () {
   var f = this.files && this.files[0]; if (!f) return;
   videoFile = f; media = null; A = null; $('found').className = 'found';
   vid.src = URL.createObjectURL(f); $('ph').hidden = true;
+  primeVideo();
   $('fVideo').classList.add('ok'); $('fVideo').querySelector('small').textContent = f.name;
   vid.onloadedmetadata = function () {
     var d = vid.duration || 10;
