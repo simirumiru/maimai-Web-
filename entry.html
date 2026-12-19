@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>アルパ交流会 エントリー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Orbitron:wght@700;800&display=swap">
+<style>
+/* maiツール・運営からの挑戦状・議事録と同じ配色（ダークモードでも明るいまま） */
+:root{color-scheme:light;--bg:#f3f8fb;--panel:#fff;--panel2:#eef5f9;--border:#dce8ef;--text:#17252f;--dim:#5a6c78;--faint:#8fa0ab;--accent:#0a84b8;
+  --ok:#1e9e5a;--err:#d64545;--shadow:0 1px 2px rgba(16,42,62,.06),0 2px 8px rgba(16,42,62,.05)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:15px/1.6 'Noto Sans JP',system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:820px;margin:0 auto;padding:18px 14px calc(60px + env(safe-area-inset-bottom))}
+h1{margin:0 0 2px;font-size:20px;font-weight:900}
+.sub{margin:0 0 12px;color:var(--dim);font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
+.dot.on{background:var(--ok)}.dot.err{background:var(--err)}
+.tabs{display:flex;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:3px;margin-bottom:12px;position:sticky;top:6px;z-index:5}
+.tabs a{flex:1;text-align:center;padding:8px 0;border-radius:9px;color:var(--dim);text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}
+.tabs a.on{background:var(--panel);color:var(--text);box-shadow:var(--shadow)}
+@media(max-width:420px){.tabs a{font-size:13px}}
+.view{display:none}.view.on{display:block}
+.box{background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:14px;margin-bottom:12px}
+.bh{display:flex;align-items:center;gap:8px;padding:0 0 8px;border-bottom:3px solid var(--accent);margin-bottom:12px;flex-wrap:wrap}
+.bh h2{margin:0;font-size:16px;font-weight:900}
+.bh .cnt{margin-left:auto;font-size:12px;color:var(--dim);font-weight:700}
+.note{margin:0 0 12px;padding:0;list-style:none;font-size:13px;color:var(--dim)}
+.note li{position:relative;padding-left:14px;margin:2px 0}
+.note li::before{content:'';position:absolute;left:2px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.note b{color:var(--text)}
+
+/* 入力欄 */
+.f{margin-bottom:14px}
+.f > label,.f .lb{display:block;font-size:13px;font-weight:800;margin-bottom:5px}
+.f .req{font-size:11px;font-weight:800;color:#fff;background:var(--accent);border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.f .opt{font-size:11px;font-weight:700;color:var(--dim);margin-left:6px}
+.inp,.sel{width:100%;height:46px;border:1.5px solid var(--border);border-radius:11px;background:var(--panel);padding:0 12px;font-size:16px}
+.sel{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:34px}
+.inp:focus,.sel:focus{outline:0;border-color:var(--accent)}
+.inp.bad,.sel.bad{border-color:var(--err)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hint{font-size:12px;color:var(--faint);margin-top:4px}
+.plprev{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:20px}
+.plprev img{height:46px;width:auto;display:block;border-radius:6px}
+.plprev span{font-size:13px;color:var(--dim)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{height:46px;border-radius:12px;border:1.5px solid var(--border);background:var(--panel);font-weight:800;font-size:15px;padding:0 18px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;flex:1}
+.btn.sm{height:34px;font-size:13px;padding:0 12px;border-radius:9px}
+.btn.dng{color:var(--err)}
+.btn.dng.sure{background:var(--err);border-color:var(--err);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.msg{font-size:13px;font-weight:700;color:var(--err);margin:-4px 0 10px;min-height:0}
+.msg:empty{display:none}
+
+/* 自分のエントリー */
+.mine{border-color:#b9dcec;background:#f6fbfe}
+.mrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)}
+.mrow:first-of-type{border-top:0}
+.mrow .nm{font-weight:800;flex:1}
+
+/* 参加者一覧 */
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:2px}
+.seg button{border:0;background:transparent;border-radius:8px;padding:5px 12px;font-size:12.5px;font-weight:700;color:var(--dim);cursor:pointer}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:var(--shadow)}
+.prow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid var(--border);cursor:pointer}
+.prow:first-child{border-top:0}
+.prow .rk{font-family:'Orbitron',sans-serif;font-weight:800;font-size:13px;color:var(--faint);text-align:center}
+.prow .who{min-width:0}
+.prow .nm{font-weight:800;font-size:15px;overflow-wrap:anywhere;line-height:1.35}
+.prow .meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:12px;color:var(--dim)}
+.prow .cm{font-size:12px;color:var(--faint);margin-top:2px;overflow-wrap:anywhere}
+.pl{height:24px;width:auto;max-width:100%;display:block;border-radius:3px}
+.plrow{margin-top:4px;display:flex}
+.pltx{font-size:11.5px;font-weight:800;color:var(--dim);background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:0 6px}
+.rt{font-family:'Orbitron',sans-serif;font-weight:700;font-size:11px;color:var(--text);background:var(--panel2);border-radius:6px;padding:1px 6px}
+.val{text-align:right}
+.val b{display:block;font-family:'Orbitron',sans-serif;font-weight:800;font-size:18px;color:var(--accent);line-height:1.1}
+.val small{font-size:10.5px;color:var(--faint);font-weight:700}
+.val .x{display:block;font-size:10.5px;font-weight:800;color:#c2560c}
+.ed{grid-column:1/-1;display:none;background:var(--panel2);border-radius:10px;padding:10px;margin-top:2px;cursor:default}
+.prow.open .ed{display:block}
+.ed .xrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.ed .xrow label{font-size:12.5px;font-weight:800}
+.ed .xrow .inp{width:110px;height:38px;font-size:15px}
+.ed .xrow .hint{margin:0;flex-basis:100%}
+.empty{text-align:center;color:var(--faint);font-size:13px;padding:24px 0}
+
+/* チーム分け */
+.tctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.step{display:inline-flex;align-items:center;border:1.5px solid var(--border);border-radius:12px;overflow:hidden;background:var(--panel)}
+.step button{width:44px;height:42px;border:0;background:var(--panel2);font-size:20px;font-weight:800;color:var(--accent);cursor:pointer}
+.step button:disabled{color:var(--faint);cursor:default}
+.step output{min-width:74px;text-align:center;font-weight:900;font-size:16px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.team{background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.team .th{display:flex;align-items:baseline;gap:8px;padding:10px 12px;color:#fff;background:var(--tc,var(--accent))}
+.team .th b{font-size:17px;font-weight:900}
+.team .th span{font-size:12px;font-weight:700;opacity:.92}
+.team .th em{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;opacity:.92}
+.team ol{list-style:none;margin:0;padding:4px 12px 8px}
+.team li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;align-items:start;padding:7px 0;border-top:1px solid var(--border)}
+.team li:first-child{border-top:0}
+.team li .n{font-family:'Orbitron',sans-serif;font-weight:800;font-size:12px;color:var(--faint);padding-top:2px;text-align:center}
+.team li .nm{font-weight:800;font-size:14.5px;overflow-wrap:anywhere;line-height:1.35}
+.team li .meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:12px;color:var(--dim)}
+.team li .cm{font-size:12px;color:var(--faint);margin-top:2px;overflow-wrap:anywhere}
+
+/* しくみ */
+.how p{margin:0 0 10px;font-size:14px}
+.fml{background:var(--panel2);border-radius:10px;padding:10px 12px;font-weight:800;font-size:14px;margin:0 0 12px;text-align:center}
+.fml small{display:block;font-weight:700;font-size:12px;color:var(--dim);margin-top:2px}
+.how h3{font-size:14px;margin:16px 0 6px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{border-bottom:1px solid var(--border);padding:6px 6px;text-align:left;vertical-align:top}
+.tbl th{font-size:12px;color:var(--dim);font-weight:800;background:var(--panel2)}
+.tbl td.num{font-family:'Orbitron',sans-serif;font-weight:700;text-align:right;white-space:nowrap}
+.tbl td.memo{font-size:12px;color:var(--dim)}
+.tbl td.memo .vd{display:block;color:var(--text);font-size:12.5px}
+.tbl.rate td{padding:4px 6px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.cols{grid-template-columns:1fr}}
+
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#17252f;color:#fff;font-size:14px;font-weight:700;padding:10px 16px;border-radius:12px;transition:.25s;z-index:50;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>アルパ交流会 エントリー</h1>
+  <p class="sub"><span class="dot" id="dot"></span><span id="status">接続中…</span><span>・</span><span id="count">参加 0人</span></p>
+  <nav class="tabs">
+    <a href="#entry" data-v="entry">エントリー</a>
+    <a href="#list" data-v="list">参加者</a>
+    <a href="#teams" data-v="teams">チーム分け</a>
+    <a href="#how" data-v="how">しくみ</a>
+  </nav>
+
+  <!-- エントリー -->
+  <section class="view" id="v-entry">
+    <div class="box mine" id="mineBox" style="display:none">
+      <div class="bh"><h2>あなたのエントリー</h2></div>
+      <div id="mineList"></div>
+    </div>
+    <div class="box">
+      <div class="bh"><h2 id="formTitle">エントリーする</h2></div>
+      <ul class="note">
+        <li><b>RATING</b>：今までで一番高かった値（分からなければ今の値）</li>
+        <li><b>プレート</b>：持っている中で一番強いもの1つ。<br>まだ持っていなくても、対象の MASTER を全部達成していれば OK</li>
+      </ul>
+      <div class="f">
+        <label for="fName">ユーザー名<span class="req">必須</span></label>
+        <input class="inp" id="fName" maxlength="20" autocomplete="off">
+      </div>
+      <div class="f">
+        <label for="fRate">RATING<span class="req">必須</span></label>
+        <select class="sel" id="fRate"></select>
+      </div>
+      <div class="f">
+        <span class="lb">所持（確定）プレート<span class="opt">ない場合は「なし」</span></span>
+        <div class="two">
+          <select class="sel" id="fVer" aria-label="バージョン"></select>
+          <select class="sel" id="fPlate" aria-label="プレートの種類"></select>
+        </div>
+        <div class="plprev" id="plPrev"></div>
+      </div>
+      <div class="f">
+        <label for="fCmt">一言<span class="opt">なくても OK</span></label>
+        <input class="inp" id="fCmt" maxlength="40" autocomplete="off">
+      </div>
+      <p class="msg" id="fMsg"></p>
+      <div class="btns">
+        <button class="btn" id="fCancel" type="button" style="display:none">やめる</button>
+        <button class="btn pri" id="fSubmit" type="button">エントリーする</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 参加者 -->
+  <section class="view" id="v-list">
+    <div class="box">
+      <div class="bh"><h2>参加者</h2>
+        <div class="seg" id="sortSeg"><button data-s="val" class="on">チーム分け値順</button><button data-s="no">エントリー順</button></div>
+      </div>
+      <div id="plist"></div>
+      <p class="hint" style="margin-top:8px">名前を押すと、特別係数（運営向け）・編集・取り消しができます。</p>
+    </div>
+  </section>
+
+  <!-- チーム分け -->
+  <section class="view" id="v-teams">
+    <div class="box">
+      <div class="bh"><h2>チーム分け</h2></div>
+      <div class="tctl">
+        <span style="font-size:13px;font-weight:800">チーム数</span>
+        <div class="step"><button type="button" id="tMinus" aria-label="減らす">−</button><output id="tNum">4チーム</output><button type="button" id="tPlus" aria-label="増やす">＋</button></div>
+      </div>
+      <p class="hint" style="margin-top:8px">チーム分け値の高い順に、A→最後、最後→A と折り返して入れていきます。チーム数を変えると、見ている全員の画面が変わります。</p>
+    </div>
+    <div class="tgrid" id="tgrid"></div>
+  </section>
+
+  <!-- しくみ -->
+  <section class="view" id="v-how">
+    <div class="box how">
+      <div class="bh"><h2>チーム分けのしくみ</h2></div>
+      <p>エントリーした内容から「チーム分け値」を出して、強さが平等になるようにチームを分けます。</p>
+      <div class="fml">チーム分け値 ＝ RATING係数 ＋ プレート種類係数 × バージョン総合係数 ＋ 特別係数<small>プレートが「なし」のときは、RATING係数 ＋ 特別係数</small></div>
+      <ul class="note">
+        <li><b>特別係数</b>：プレートはないけれど実力がはっきりある人などに、運営が足す数（参加者のページで入力）</li>
+        <li><b>分け方</b>：値の高い順に、1人目はチームA、2人目はB…と入れ、最後のチームまで来たら折り返します（4チームなら A に1・8・9・16人目）</li>
+        <li>同じ値のときは、エントリーが早い人を先にします</li>
+      </ul>
+      <div class="cols">
+        <div><h3>RATING係数</h3><table class="tbl rate" id="tRate"></table></div>
+        <div><h3>プレート種類係数</h3><table class="tbl" id="tPtype"></table>
+          <h3>表記難易度係数</h3><table class="tbl" id="tDiff"></table></div>
+      </div>
+      <h3>バージョン総合係数</h3>
+      <p style="font-size:12.5px;color:var(--dim)">総合係数 ＝ 表記難易度係数 ＋ バージョン特別係数（表記だけでは表せない難しさの補正）</p>
+      <table class="tbl" id="tVer"></table>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.7.1/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.7.1/firebase-firestore-compat.min.js"></script>
+<script>
+(function(){
+  /* maiツールと同じ Firebase（公開情報）。議事録と同じルール（meetup_minutes/{20文字以上}/items）を使う。
+     エントリー1件＝1文書：sec 'entry'・ord エントリーNo・text に中身の JSON {n 名前, r RATING, v バージョン, p 種類, c 一言, x 特別係数}
+     設定＝文書 'conf'：sec 'conf'・text に {teams チーム数} */
+  var CONFIG = {
+    apiKey: "AIzaSyBMHnEhoWeUlp006QDrG7SHDLnWQwFnNWg",
+    authDomain: "maimai-plate-27ca2.firebaseapp.com",
+    projectId: "maimai-plate-27ca2",
+    storageBucket: "maimai-plate-27ca2.firebasestorage.app",
+    messagingSenderId: "34214984666",
+    appId: "1:34214984666:web:a770535da80abf8d11dee3"
+  };
+  var COL = 'meetup_minutes', KEY = 'alpaEntry202612k7Qm9VtRx';
+  var MINE_KEY = 'alpa_entry_mine_v1';   // 自分が出したエントリーの id（この端末だけ）
+
+  /* ---- マスタ（エントリーシートの「マスタ」と同じ。2026/03 時点の係数） ---- */
+  var RATES = [['0~10000',1],['10000~13000',1.5],['13000~14000',2],['14000~14500',2.5],['14500~15000',3],['15000~15250',3.5],['15250~15500',4],
+    ['15500~15750',4.5],['15750~16000',5],['16000~16125',5.5],['16125~16250',6],['16250~16375',6.5],['16375~16500',7],['16500~',7.5]];
+  var PTYPES = [['極',0.5],['将',1],['舞舞',2],['神',3]];
+  var DIFFS = [['14のみ（1~3個）',1],['14のみ（4個以上）',1.5],['14+が1つ',2],['14+が2~3つ',2.5],['14+が4~5つ',3],['14+が6つ以上',3.5],['15がある',4.5]];
+  /* [バージョン, 難しさ種類, 特別係数, 備考]。並びは maimai の登場順 */
+  var VERS = [
+    ['真','14のみ（1~3個）',0,'慣れによるものが強いverのため、回数を積めば比較的容易に取得可能。'],
+    ['超','14のみ（4個以上）',0,'真と同様。'],
+    ['檄','14のみ（4個以上）',0,'真超と同様。'],
+    ['橙','14+が1つ',0,'風神ウェルテあたりが強いが、特別係数を付与する理由はなさげ'],
+    ['暁','14+が1つ',0.5,'ガラテアとAxeriaあたりが強く、総合的な地力が必要。+0.25'],
+    ['桃','14+が1つ',0,'グロクラゲー、人によっては消失が沼る。係数なし'],
+    ['櫻','14+が2~3つ',0,'アメマイシトラス、古き良き高難度ver。係数なし'],
+    ['紫','14+が1つ',0.5,'人形あわれ、個人差アリではあるが高難度。係数+0.5'],
+    ['菫','14のみ（4個以上）',0,'高難易度の数が少ないが、一部譜面の個人差強め。係数なし。'],
+    ['白','14+が2~3つ',0,'エクスカリバー,エンドマ 高難易度少な目だがいずれも圧が強い。係数はなし'],
+    ['雪','14+が2~3つ',0.5,'larva怒槌サイブルの圧。係数+0.5'],
+    ['輝','14+が6つ以上',0.5,'PANDORABOXXX系,EndTimeがやばめ。係数+0.5'],
+    ['熊','14+が2~3つ',0,'Titaniaテンプテ。係数はなし'],
+    ['華','14+が2~3つ',0.5,'封炎バルスコ。個人差大き目。係数+0.5'],
+    ['爽','14+が1つ',0.5,'14+が一個だけだが14も結構強い。係数+0.5'],
+    ['煌','14+が4~5つ',0,'ヘブンリーAMABIEで強い部類。係数なし'],
+    ['宙','14+が6つ以上',0,'高難易度多すぎ。全部ちゃんとムズイ。係数なし'],
+    ['星','14+が4~5つ',0.75,'ワーロリsolipsゲー 上から数えたほうが早い 係数+0.75'],
+    ['祭','14+が4~5つ',-0.5,'14+多めだが、比較的難易度控えめ。係数-0.5'],
+    ['祝','14+が4~5つ',0,'バンホーテンあたり。係数なし'],
+    ['双','14+が6つ以上',0.5,'raputa,すいざら　激ヤバver 係数+0.5'],
+    ['宴','14+が4~5つ',0,'UnknownX,レックスあたり。係数なし。'],
+    ['鏡','14+が4~5つ',0,'氷滅,宙天あたりがムズイ。係数なし。'],
+    ['彩','14+が4~5つ',1,'カレスコブラボあたりがやばい。係数+1'],
+    ['丸','14+が6つ以上',-0.5,'ななわんなど。ただし14+の中でもそこまで強くないものも多い。係数-0.5'],
+    ['廻','14+が2~3つ',0.5,'ロンドヤバイ'],
+    ['舞','15がある',1,'言わずもがな。隔離枠。係数+0.5']
+  ];
+  var TEAM_COLORS = ['#0a84b8','#e0564b','#1e9e5a','#b8860b','#8a5cd6','#d6488f','#2b8c8c','#c2560c'];
+  var TEAM_MIN = 2, TEAM_MAX = 8;
+
+  function rateCoef(r){ for (var i = 0; i < RATES.length; i++) if (RATES[i][0] === r) return RATES[i][1]; return 0; }
+  function ptypeCoef(p){ for (var i = 0; i < PTYPES.length; i++) if (PTYPES[i][0] === p) return PTYPES[i][1]; return 0; }
+  function diffCoef(d){ for (var i = 0; i < DIFFS.length; i++) if (DIFFS[i][0] === d) return DIFFS[i][1]; return 0; }
+  function verRow(v){ for (var i = 0; i < VERS.length; i++) if (VERS[i][0] === v) return VERS[i]; return null; }
+  function verCoef(v){ var r = verRow(v); return r ? diffCoef(r[1]) + r[2] : 0; }
+  function hasPlate(e){ return !!(e.v && e.p && verRow(e.v) && ptypeCoef(e.p) && !(e.v === '真' && e.p === '将')); }
+  function teamValue(e){ return rateCoef(e.r) + (hasPlate(e) ? ptypeCoef(e.p) * verCoef(e.v) : 0) + (+e.x || 0); }
+  function fmt(n){ n = Math.round(n * 100) / 100; return String(n); }
+
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function plateHTML(e, big){
+    if (!hasPlate(e)) return '<span class="pltx">プレートなし</span>';
+    var src = 'plates/' + encodeURIComponent(e.v + e.p) + '.webp';
+    return '<img class="pl" src="' + src + '" alt="' + esc(e.v + e.p) + '" title="' + esc(e.v + e.p) + '"' + (big ? ' style="height:46px"' : '') +
+      ' onerror="this.outerHTML=\'<span class=&quot;pltx&quot;>' + esc(e.v + e.p) + '</span>\'">';
+  }
+  var toastT = null;
+  function toast(t){ var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ el.classList.remove('on'); }, 2200); }
+  function setStatus(t, c){ $('status').textContent = t; $('dot').className = 'dot' + (c ? ' ' + c : ''); }
+
+  /* ---- データ ---- */
+  var entries = {}, conf = {teams:4}, loaded = false, colRef = null, db = null;
+  function mine(){ try{ return JSON.parse(localStorage.getItem(MINE_KEY) || '[]'); }catch(e){ return []; } }
+  function setMine(a){ try{ localStorage.setItem(MINE_KEY, JSON.stringify(a)); }catch(e){} }
+  function list(){ var a = []; for (var id in entries) a.push(entries[id]); return a; }
+  function byValue(a){ return a.slice().sort(function(x, y){ var d = teamValue(y) - teamValue(x); return d ? d : x.no - y.no; }); }
+  function byNo(a){ return a.slice().sort(function(x, y){ return x.no - y.no; }); }
+  function fail(e){ var c = e && (e.code || e.message) || 'error'; toast(c === 'permission-denied' ? '保存できませんでした（Firebase の設定を確認してください）' : '保存できませんでした。通信を確認してください'); }
+  function stamp(o){ o.at = firebase.firestore.FieldValue.serverTimestamp(); return o; }
+  function pack(e){ return JSON.stringify({n:e.n, r:e.r, v:e.v || '', p:e.p || '', c:e.c || '', x:+e.x || 0}); }
+
+  /* ---- 入力フォーム ---- */
+  var editing = null;   // 編集中のエントリー id
+  function fillSelects(){
+    $('fRate').innerHTML = '<option value="">選んでください</option>' + RATES.slice().reverse().map(function(r){ return '<option>' + r[0] + '</option>'; }).join('');
+    $('fVer').innerHTML = '<option value="">なし</option>' + VERS.map(function(v){ return '<option>' + v[0] + '</option>'; }).join('');
+    syncPlateSel();
+  }
+  function syncPlateSel(){
+    var v = $('fVer').value, cur = $('fPlate').value;
+    var opts = v ? PTYPES.filter(function(p){ return !(v === '真' && p[0] === '将'); }) : [];
+    $('fPlate').innerHTML = v ? '<option value="">種類を選ぶ</option>' + opts.map(function(p){ return '<option>' + p[0] + '</option>'; }).join('') : '<option value="">—</option>';
+    $('fPlate').disabled = !v;
+    if (v && opts.some(function(p){ return p[0] === cur; })) $('fPlate').value = cur;
+    showPrev();
+  }
+  function showPrev(){
+    var e = {v:$('fVer').value, p:$('fPlate').value};
+    $('plPrev').innerHTML = hasPlate(e) ? plateHTML(e, true) + '<span>' + esc(e.v + e.p) + '</span>' : '';
+  }
+  function resetForm(){
+    editing = null;
+    $('fName').value = ''; $('fRate').value = ''; $('fVer').value = ''; $('fCmt').value = '';
+    syncPlateSel();
+    $('formTitle').textContent = 'エントリーする'; $('fSubmit').textContent = 'エントリーする'; $('fCancel').style.display = 'none';
+    $('fMsg').textContent = '';
+    ['fName','fRate','fPlate'].forEach(function(id){ $(id).classList.remove('bad'); });
+  }
+  function startEdit(id){
+    var e = entries[id]; if (!e) return;
+    editing = id;
+    $('fName').value = e.n; $('fRate').value = e.r; $('fVer').value = e.v || ''; syncPlateSel(); $('fPlate').value = e.p || ''; showPrev();
+    $('fCmt').value = e.c || '';
+    $('formTitle').textContent = 'No.' + e.no + ' を編集'; $('fSubmit').textContent = '保存する'; $('fCancel').style.display = '';
+    location.hash = '#entry';
+    setTimeout(function(){ $('fName').focus(); window.scrollTo({top: $('formTitle').getBoundingClientRect().top + window.scrollY - 70, behavior:'smooth'}); }, 50);
+  }
+  function submit(){
+    var n = $('fName').value.trim(), r = $('fRate').value, v = $('fVer').value, p = $('fPlate').value, c = $('fCmt').value.trim();
+    var bad = [];
+    $('fName').classList.toggle('bad', !n); if (!n) bad.push('ユーザー名');
+    $('fRate').classList.toggle('bad', !r); if (!r) bad.push('RATING');
+    $('fPlate').classList.toggle('bad', !!v && !p); if (v && !p) bad.push('プレートの種類');
+    if (bad.length){ $('fMsg').textContent = bad.join('・') + 'を入れてください'; return; }
+    $('fMsg').textContent = '';
+    if (!colRef){ toast('まだつながっていません。少し待ってからもう一度押してください'); return; }
+    if (editing && entries[editing]){
+      var e = entries[editing], d = {n:n, r:r, v:v, p:v ? p : '', c:c, x:e.x};
+      colRef.doc(editing).update(stamp({text: pack(d)})).then(function(){ toast('No.' + e.no + ' を保存しました'); }).catch(fail);
+      resetForm(); location.hash = '#list'; return;
+    }
+    var no = list().reduce(function(m, x){ return Math.max(m, x.no); }, 0) + 1;
+    var ref = colRef.doc();
+    ref.set(stamp({sec:'entry', ord:no, lv:0, text: pack({n:n, r:r, v:v, p:v ? p : '', c:c, x:0})})).catch(fail);
+    var m = mine(); m.push(ref.id); setMine(m);
+    toast('エントリーしました（No.' + no + '）');
+    resetForm();
+  }
+
+  /* ---- 表示 ---- */
+  function renderMine(){
+    var ids = mine().filter(function(id){ return entries[id]; });
+    $('mineBox').style.display = ids.length ? '' : 'none';
+    $('mineList').innerHTML = ids.map(function(id){
+      var e = entries[id];
+      return '<div class="mrow"><span class="nm">No.' + e.no + '　' + esc(e.n) + '</span>' + plateHTML(e) +
+        '<button class="btn sm" data-edit="' + id + '">編集</button></div>';
+    }).join('');
+  }
+  var sortMode = 'val', openId = null, delArm = null;
+  function renderList(){
+    var a = list(); $('count').textContent = '参加 ' + a.length + '人';
+    var rows = sortMode === 'val' ? byValue(a) : byNo(a);
+    if (!rows.length){ $('plist').innerHTML = '<div class="empty">' + (loaded ? 'まだエントリーがありません' : '読み込み中…') + '</div>'; return; }
+    $('plist').innerHTML = rows.map(function(e, i){
+      var x = +e.x || 0;
+      return '<div class="prow' + (openId === e.id ? ' open' : '') + '" data-id="' + e.id + '">' +
+        '<span class="rk">' + (sortMode === 'val' ? i + 1 : e.no) + '</span>' +
+        '<div class="who"><div class="nm">' + esc(e.n) + '</div>' +
+          '<div class="meta"><span class="rt">' + esc(e.r) + '</span><span class="no">No.' + e.no + '</span></div>' +
+          '<div class="plrow">' + plateHTML(e) + '</div>' +
+          (e.c ? '<div class="cm">' + esc(e.c) + '</div>' : '') + '</div>' +
+        '<div class="val"><small>チーム分け値</small><b>' + fmt(teamValue(e)) + '</b>' + (x ? '<span class="x">特別 ' + (x > 0 ? '+' : '') + fmt(x) + '</span>' : '') + '</div>' +
+        '<div class="ed">' +
+          '<div class="xrow"><label for="x_' + e.id + '">特別係数</label><input class="inp" type="number" inputmode="decimal" step="0.5" id="x_' + e.id + '" data-x="' + e.id + '" value="' + (x || '') + '" placeholder="0">' +
+            '<span class="hint">運営向け。実力に合わせて足す数（マイナスも可）。チーム分け値にそのまま足されます。</span></div>' +
+          '<div class="btns"><button class="btn sm" data-edit="' + e.id + '">内容を編集</button>' +
+            '<button class="btn sm dng' + (delArm === e.id ? ' sure' : '') + '" data-del="' + e.id + '">' + (delArm === e.id ? 'もう一度押すと取り消し' : 'エントリーを取り消す') + '</button></div>' +
+        '</div></div>';
+    }).join('');
+  }
+  function teams(){
+    var T = Math.max(TEAM_MIN, Math.min(TEAM_MAX, +conf.teams || 4)), out = [];
+    for (var t = 0; t < T; t++) out.push([]);
+    byValue(list()).forEach(function(e, i){
+      var round = Math.floor(i / T), pos = i % T;
+      out[round % 2 === 0 ? pos : T - 1 - pos].push(e);
+    });
+    return out;
+  }
+  function renderTeams(){
+    var T = Math.max(TEAM_MIN, Math.min(TEAM_MAX, +conf.teams || 4));
+    $('tNum').textContent = T + 'チーム';
+    $('tMinus').disabled = T <= TEAM_MIN; $('tPlus').disabled = T >= TEAM_MAX;
+    var ts = teams();
+    if (!list().length){ $('tgrid').innerHTML = '<div class="box empty" style="grid-column:1/-1">' + (loaded ? 'エントリーが集まると、ここにチームが出ます' : '読み込み中…') + '</div>'; return; }
+    $('tgrid').innerHTML = ts.map(function(m, t){
+      var sum = m.reduce(function(s, e){ return s + teamValue(e); }, 0);
+      return '<div class="team" style="--tc:' + TEAM_COLORS[t % TEAM_COLORS.length] + '"><div class="th"><b>チーム' + String.fromCharCode(65 + t) + '</b><span>' + m.length + '人</span>' +
+        '<em>合計 ' + fmt(sum) + '</em></div><ol>' +
+        m.map(function(e, i){
+          return '<li><span class="n">' + (i + 1) + '</span><div><div class="nm">' + esc(e.n) + '</div>' +
+            '<div class="meta"><span class="rt">' + esc(e.r) + '</span></div><div class="plrow">' + plateHTML(e) + '</div>' +
+            (e.c ? '<div class="cm">' + esc(e.c) + '</div>' : '') + '</div></li>';
+        }).join('') + '</ol></div>';
+    }).join('');
+  }
+  function renderHow(){
+    $('tRate').innerHTML = '<tr><th>RATING</th><th style="text-align:right">係数</th></tr>' + RATES.map(function(r){ return '<tr><td>' + r[0] + '</td><td class="num">' + r[1] + '</td></tr>'; }).join('');
+    $('tPtype').innerHTML = '<tr><th>種類</th><th style="text-align:right">係数</th></tr>' + PTYPES.map(function(p){ return '<tr><td>' + p[0] + '</td><td class="num">' + p[1] + '</td></tr>'; }).join('');
+    $('tDiff').innerHTML = '<tr><th>難しさ</th><th style="text-align:right">係数</th></tr>' + DIFFS.map(function(d){ return '<tr><td>' + d[0] + '</td><td class="num">' + d[1] + '</td></tr>'; }).join('');
+    $('tVer').innerHTML = '<tr><th>ver</th><th style="text-align:right">総合</th><th>難しさ・特別係数・備考</th></tr>' +
+      VERS.slice().sort(function(a, b){ return verCoef(b[0]) - verCoef(a[0]); }).map(function(v){
+        return '<tr><td><b>' + v[0] + '</b></td><td class="num">' + fmt(verCoef(v[0])) + '</td><td class="memo"><b class="vd">' + v[1] + '（' + diffCoef(v[1]) + '）' +
+          (v[2] ? '　特別 ' + (v[2] > 0 ? '+' : '') + v[2] : '') + '</b>' + esc(v[3]) + '</td></tr>';
+      }).join('');
+  }
+  function renderAll(){ renderMine(); renderList(); renderTeams(); }
+
+  /* ---- 画面の切り替え ---- */
+  function route(){
+    var v = (location.hash || '#entry').slice(1); if (!$('v-' + v)) v = 'entry';
+    document.querySelectorAll('.view').forEach(function(el){ el.classList.toggle('on', el.id === 'v-' + v); });
+    document.querySelectorAll('.tabs a').forEach(function(a){ a.classList.toggle('on', a.getAttribute('data-v') === v); });
+  }
+  window.addEventListener('hashchange', route);
+
+  /* ---- 操作 ---- */
+  $('fVer').addEventListener('change', function(){ $('fPlate').classList.remove('bad'); syncPlateSel(); clearMsg(); });
+  $('fPlate').addEventListener('change', function(){ $('fPlate').classList.remove('bad'); clearMsg(); showPrev(); });
+  function clearMsg(){ if (!document.querySelector('.inp.bad,.sel.bad')) $('fMsg').textContent = ''; }
+  $('fName').addEventListener('input', function(){ $('fName').classList.remove('bad'); clearMsg(); });
+  $('fRate').addEventListener('change', function(){ $('fRate').classList.remove('bad'); clearMsg(); });
+  $('fSubmit').addEventListener('click', submit);
+  $('fCancel').addEventListener('click', function(){ resetForm(); location.hash = '#list'; });
+  $('sortSeg').addEventListener('click', function(ev){
+    var b = ev.target.closest('button'); if (!b) return;
+    sortMode = b.getAttribute('data-s');
+    document.querySelectorAll('#sortSeg button').forEach(function(x){ x.classList.toggle('on', x === b); });
+    renderList();
+  });
+  document.addEventListener('click', function(ev){
+    var t = ev.target;
+    var eb = t.closest('[data-edit]'); if (eb){ startEdit(eb.getAttribute('data-edit')); return; }
+    var db_ = t.closest('[data-del]');
+    if (db_){
+      var id = db_.getAttribute('data-del');
+      if (delArm !== id){ delArm = id; renderList(); setTimeout(function(){ if (delArm === id){ delArm = null; renderList(); } }, 4000); return; }
+      delArm = null; openId = null;
+      colRef.doc(id).delete().then(function(){ toast('エントリーを取り消しました'); }).catch(fail);
+      setMine(mine().filter(function(x){ return x !== id; }));
+      return;
+    }
+    if (t.closest('.ed')) return;
+    var row = t.closest('.prow');
+    if (row){ var rid = row.getAttribute('data-id'); openId = openId === rid ? null : rid; delArm = null; renderList(); }
+  });
+  var xTimers = {};
+  document.addEventListener('input', function(ev){
+    var id = ev.target.getAttribute && ev.target.getAttribute('data-x'); if (!id || !entries[id]) return;
+    clearTimeout(xTimers[id]);
+    var input = ev.target;
+    xTimers[id] = setTimeout(function(){
+      var v = parseFloat(input.value); if (isNaN(v)) v = 0; v = Math.max(-20, Math.min(20, v));
+      var e = entries[id]; e.x = v;
+      colRef.doc(id).update(stamp({text: pack(e)})).catch(fail);
+      // 値だけ書き換える（入力中の欄は作り直さない）
+      var row = input.closest('.prow'); if (row){ row.querySelector('.val b').textContent = fmt(teamValue(e)); }
+      renderTeams();
+    }, 500);
+  });
+  function setTeams(n){
+    n = Math.max(TEAM_MIN, Math.min(TEAM_MAX, n)); conf.teams = n; renderTeams();
+    if (colRef) colRef.doc('conf').set(stamp({sec:'conf', ord:0, lv:0, text: JSON.stringify({teams:n})})).catch(fail);
+  }
+  $('tMinus').addEventListener('click', function(){ setTeams((+conf.teams || 4) - 1); });
+  $('tPlus').addEventListener('click', function(){ setTeams((+conf.teams || 4) + 1); });
+
+  fillSelects(); renderHow(); route(); renderAll();
+
+  /* ---- Firestore（リアルタイム） ---- */
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(CONFIG);
+    db = firebase.firestore();
+    colRef = db.collection(COL).doc(KEY).collection('items');
+  } catch (e) { setStatus('読み込めませんでした（通信を確認してください）', 'err'); return; }
+  colRef.onSnapshot({includeMetadataChanges:true}, function(snap){
+    snap.docChanges().forEach(function(ch){
+      var id = ch.doc.id, d = ch.doc.data();
+      if (ch.type === 'removed'){ delete entries[id]; return; }
+      if (d.sec === 'conf'){ try{ var c = JSON.parse(d.text || '{}'); if (c.teams) conf.teams = c.teams; }catch(e){} return; }
+      if (d.sec !== 'entry') return;
+      var o = {}; try{ o = JSON.parse(d.text || '{}'); }catch(e){}
+      entries[id] = {id:id, no:+d.ord || 0, n:o.n || '', r:o.r || '', v:o.v || '', p:o.p || '', c:o.c || '', x:+o.x || 0};
+    });
+    if (!snap.metadata.fromCache) loaded = true;
+    if (editing && !entries[editing]) resetForm();
+    // 特別係数を入力している最中は、その行を作り直さない
+    var act = document.activeElement, typingX = act && act.getAttribute && act.getAttribute('data-x');
+    renderMine(); if (!typingX) renderList(); else $('count').textContent = '参加 ' + list().length + '人';
+    renderTeams();
+    setStatus(snap.metadata.fromCache ? '接続中…' : 'リアルタイム更新中', snap.metadata.fromCache ? '' : 'on');
+  }, function(e){
+    setStatus((e && e.code) === 'permission-denied' ? '読み込めません（Firebase の設定を確認してください）' : '読み込めませんでした（通信を確認してください）', 'err');
+  });
+})();
+</script>
+</body>
+</html>
