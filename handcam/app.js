@@ -939,7 +939,10 @@ $('bShare').onclick = function () {
   navigator.share({ files: [new File([outBlob], outName, { type: 'video/mp4' })] }).catch(function () {});
 };
 async function pickVideoCodec(w, h, br, fps) {
-  var list = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640033', 'avc1.42001f'];
+  // 1080p で 30コマ/秒 を超える（60コマなど）ときは、それに合う段階（4.2 以上）を先に試す
+  var list = fps > 31 || w * h > 2100000
+    ? ['avc1.64002a', 'avc1.4d002a', 'avc1.42e02a', 'avc1.640033', 'avc1.640028', 'avc1.4d0028', 'avc1.42e028']
+    : ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640033', 'avc1.42001f'];
   for (var i = 0; i < list.length; i++) {
     var cfg = { codec: list[i], width: w, height: h, bitrate: br, framerate: fps, avc: { format: 'avc' } };
     try { var r = await VideoEncoder.isConfigSupported(cfg); if (r.supported) return cfg; } catch (e) {}
@@ -970,7 +973,7 @@ async function exportVideo() {
     if (!aMode) aMode = 'copy';
   }
   var target = new Mp4Muxer.ArrayBufferTarget();
-  var mux = new Mp4Muxer.Muxer({ target: target, video: { codec: 'avc', width: OW, height: OH, frameRate: fps },
+  var mux = new Mp4Muxer.Muxer({ target: target, video: { codec: 'avc', width: OW, height: OH }, // frameRate は整数しか受け付けない（59.94 などで止まる）ので渡さない
     audio: m.a ? { codec: 'aac', numberOfChannels: m.a.ch, sampleRate: m.a.rate } : undefined, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
   var encErr = null;
   var enc = new VideoEncoder({ output: function (ch, meta) { mux.addVideoChunk(ch, meta); }, error: function (e) { encErr = e; } });
