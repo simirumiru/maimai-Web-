@@ -77,8 +77,13 @@ h1:has(+ .sub:empty){margin-bottom:12px}
 .by b.pw{font-size:14px;color:var(--faint)}
 .by b{font-size:16px;font-weight:900;overflow-wrap:anywhere;line-height:1.3}
 /* 抽選は 2×2 に並べる。カードは「ジャケット＋バッジ」の下に曲の情報 */
+.dcard:not(.blank){cursor:pointer}
+.dsc{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)}
+.dcard.open .dsc{display:block}
+.dsc .sc{font-size:22px;margin:0}
+.dsc .sc.none{font-family:inherit;font-size:13px;font-weight:700;color:var(--faint)}
 .dgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:10px}
-.dgrid .dcard{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"jk bz" "dm dm";align-items:start;gap:10px 10px;margin:0;padding:12px}
+.dgrid .dcard{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"jk bz" "dm dm";align-items:start;align-content:start;gap:10px 10px;margin:0;padding:12px}
 .dgrid .dcard .jk{grid-area:jk;width:100%;max-width:220px;height:auto;aspect-ratio:1/1;border-radius:12px}
 .dgrid .dcard .bz{grid-area:bz}
 .dgrid .dcard .dm{grid-area:dm}
@@ -236,8 +241,8 @@ h1:has(+ .sub:empty){margin-bottom:12px}
   }
   function who(r){
     if (!r.by) return 'プレイ ' + esc(r.player || '');
-    if (r.player === WANT) return '推薦 ' + esc(r.by) + '・<span class="want">代行希望（募集中）</span>';
-    return '推薦 ' + esc(r.by) + (r.player && r.player !== r.by ? '・<span class="dai">代行 ' + esc(r.player) + '</span>' : '');
+    if (r.player === WANT) return '推薦 ' + esc(r.by) + '・<span class="want">プレイ希望（募集中）</span>';
+    return '推薦 ' + esc(r.by) + (r.player && r.player !== r.by ? '・<span class="dai">プレイ ' + esc(r.player) + '</span>' : '');
   }
 
   /* ---- 一覧 ---- */
@@ -300,13 +305,13 @@ h1:has(+ .sub:empty){margin-bottom:12px}
         (rs.length ? rs.map(function(r){ return proxyRow(r, right(r)); }).join('') : '<div class="it"><div></div><div class="meta">' + none + '</div></div>') + '</div>';
     };
     document.getElementById('v-proxy').innerHTML =
-      '<div class="how">代行してくれる人は、曲の<b>「代行する」</b>を押して<b>自分の名前</b>を選ぶと登録できます。間違えたときは「代行が決まった曲」の<b>「取り消す」</b>で戻せます。</div>' +
-      box('代行募集中', '#f08a24', want, function(r){
+      '<div class="how">プレイしてくれる人は、曲の<b>「プレイする」</b>を押して<b>自分の名前</b>を選ぶと登録できます。間違えたときは「プレイが決まった曲」の<b>「取り消す」</b>で戻せます。</div>' +
+      box('プレイ募集中', '#f08a24', want, function(r){
         if (busy === key(r)) return '<i>送信中…</i>';
         if (!GAS_URL) return '<i class="wt">準備中</i>';
-        return picking === key(r) ? '' : '<button class="pb main" data-act="open" data-k="' + esc(key(r)) + '">代行する</button>';
+        return picking === key(r) ? '' : '<button class="pb main" data-act="open" data-k="' + esc(key(r)) + '">プレイする</button>';
       }, '募集中の曲はありません') +
-      box('代行が決まった曲', '#7c3aed', got, function(r){
+      box('プレイが決まった曲', '#7c3aed', got, function(r){
         if (r.score) return scoreHTML(r);
         if (busy === key(r)) return '<i>送信中…</i>';
         if (!GAS_URL) return '<i>スコアなし</i>';
@@ -316,9 +321,9 @@ h1:has(+ .sub:empty){margin-bottom:12px}
   /* ---- 運営別 ---- */
   function state(r){
     if (r.every(function(x){ return x.score; })) return '<span class="ok">✓ 済</span>';
-    if (r.some(function(x){ return !x.score && x.player === WANT; })) return '<span class="wt">代行募集</span>';
+    if (r.some(function(x){ return !x.score && x.player === WANT; })) return '<span class="wt">プレイ募集</span>';
     var d = r.filter(function(x){ return !x.score && x.player && x.player !== x.by; })[0];
-    return d ? '<span class="dz">代行 ' + esc(d.player) + '</span>' : '<span class="no">未</span>';
+    return d ? '<span class="dz">プレイ ' + esc(d.player) + '</span>' : '<span class="no">未</span>';
   }
   function renderStaff(){
     document.getElementById('v-staff').innerHTML = STAFF.map(function(name){
@@ -398,7 +403,8 @@ h1:has(+ .sub:empty){margin-bottom:12px}
     return img(r.name) + '<div class="dm"><div class="top">' + lv(r.t, r.k) + mark(r) + '</div>' +
       '<div class="nm">' + esc(r.name) + '</div>' +
       (spinning ? '' : '<div class="by">' + (r.by ? '<span class="byl">推薦</span><b>' + esc(r.by) + '</b>' : '') +
-        '<span class="byl pl">プレイ</span>' + (r.player === WANT ? '<b class="pw">代行募集中</b>' : '<b>' + esc(r.player || r.by) + '</b>') + '</div>') + '</div>' +
+        '<span class="byl pl">プレイ</span>' + (r.player === WANT ? '<b class="pw">プレイ募集中</b>' : '<b>' + esc(r.player || r.by) + '</b>') + '</div>') +
+      (spinning ? '' : '<div class="dsc">' + (r.score ? scoreHTML(r, true) : '<div class="sc none">スコアなし</div>') + '</div>') + '</div>' +
       '<div class="bz">' + (spinning ? '' : badge(r)) + '</div>';
   }
   function renderDraw(){
@@ -421,6 +427,7 @@ h1:has(+ .sub:empty){margin-bottom:12px}
   function spin(i, wait, fin){
     var ps = pool(); if (!ps.length || !fin) return;
     var card = document.getElementById('c' + i), step = 0;
+    card.classList.remove('open');
     var steps = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || ps.length < 2 ? 0 : 20;
     setBusy(1);
     function tick(){
@@ -440,7 +447,11 @@ h1:has(+ .sub:empty){margin-bottom:12px}
     if (t.id === 'all'){
       var taken = [];
       for (var i = 0; i < nDraw(); i++){ var f = pickFor(i, taken); taken.push(f); spin(i, i * 220, f); }
+      return;
     }
+    // 抽選された曲を押すとスコアを出す（もう一度押すと隠す）
+    var dc = t.closest ? t.closest('.dcard') : null;
+    if (dc && !dc.classList.contains('blank') && !dc.classList.contains('spin')) dc.classList.toggle('open');
   });
 
   /* ---- 切り替え ---- */
