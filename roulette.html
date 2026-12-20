@@ -46,7 +46,9 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
 .lvsel{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .lvsel > span{font-size:12px;font-weight:700;color:var(--dim)}
 .lvpick{font:inherit;display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;border:2px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
-.lvpick .cr{font-size:11px;color:var(--accent)}
+.lvpick .cr{display:none}
+.sub:empty{display:none}
+h1:has(+ .sub:empty){margin-bottom:12px}
 .lvo{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .lvo .lv{font-size:15px;padding:2px 10px}
 .lvo small{font-size:13px;font-weight:800;color:var(--dim)}
@@ -469,7 +471,8 @@ h1{margin:0 0 2px;font-size:20px;font-weight:900}
     rows.sort(function(a, b){ return a.k10 - b.k10 || rank(a) - rank(b) || a.i - b.i; });
     var done = rows.filter(function(r){ return r.score; }).length;
     var n149 = rows.filter(function(r){ return !r.by; }).length;
-    document.getElementById('status').textContent = '推薦 ' + (rows.length - n149) + '曲' + (n149 ? '・14.9 ' + n149 + '曲' : '') + '・スコア記録 ' + done + '曲';
+    // 曲数の表示は出さない（ユーザーの指示）。読み込み中・読み込めなかったときの文字だけ出す
+    document.getElementById('status').textContent = '';
     renderList(); renderStaff(); renderProxy(); renderDraw();
   }).catch(function(){
     document.getElementById('status').textContent = 'スプレッドシートを読み込めませんでした';
