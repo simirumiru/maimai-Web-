@@ -78,10 +78,24 @@ h1:has(+ .sub:empty){margin-bottom:12px}
 .by b{font-size:16px;font-weight:900;overflow-wrap:anywhere;line-height:1.3}
 /* 抽選は 2×2 に並べる。カードは「ジャケット＋バッジ」の下に曲の情報 */
 .dcard:not(.blank){cursor:pointer}
-.dsc{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)}
-.dcard.open .dsc{display:block}
-.dsc .sc{font-size:22px;margin:0}
-.dsc .sc.none{font-family:inherit;font-size:13px;font-weight:700;color:var(--faint)}
+/* 抽選した曲を押したときの全画面のスコア表示 */
+.sov{position:fixed;inset:0;z-index:1100;background:rgba(243,248,251,.97);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;cursor:pointer;animation:sovIn .18s ease-out}
+@keyframes sovIn{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
+.sovb{width:100%;max-width:560px;text-align:center;position:relative}
+.sovb .jk{width:min(64vw,300px);height:auto;aspect-ratio:1/1;border-radius:16px;margin:0 auto 14px;box-shadow:var(--shadow)}
+.sovb .bz{position:absolute;top:-6px;right:0}
+.sovb .bdg{width:min(26vw,120px);height:min(26vw,120px)}
+.sovb .top{justify-content:center}
+.sovb .nm{font-size:clamp(20px,5vw,28px);margin:6px 0 10px}
+.sovb .by{justify-content:center;display:inline-grid;text-align:left}
+.sovs{margin-top:18px;font-family:'Orbitron',sans-serif;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
+.sovs .raw{font-size:clamp(18px,5vw,26px);color:var(--faint)}
+.sovs .ar{font-family:'Noto Sans JP',sans-serif;font-size:clamp(16px,4vw,22px);color:var(--faint);margin:4px 0}
+.sovs .ar small{font-family:'Orbitron',sans-serif;font-size:.8em;font-weight:700;margin-left:8px;opacity:.85}
+.sovs .fin{font-size:clamp(38px,11vw,64px);color:var(--text)}
+.sovs .fin.hi{color:#e0302f}
+.sovs .none{font-family:'Noto Sans JP',sans-serif;font-size:16px;font-weight:700;color:var(--faint)}
+.sovx{position:fixed;top:calc(12px + env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:var(--panel);font-size:22px;line-height:1;color:var(--dim);cursor:pointer;box-shadow:var(--shadow)}
 .dgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:10px}
 .dgrid .dcard{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"jk bz" "dm dm";align-items:start;align-content:start;gap:10px 10px;margin:0;padding:12px}
 .dgrid .dcard .jk{grid-area:jk;width:100%;max-width:220px;height:auto;aspect-ratio:1/1;border-radius:12px}
@@ -231,6 +245,25 @@ h1:has(+ .sub:empty){margin-bottom:12px}
     if (!a || v < a[0]) return null;
     v -= a[1];
     return (100 + Math.floor(v / 10000)) + '.' + ('000' + (v % 10000)).slice(-4) + '%';
+  }
+  // 抽選した曲を押したとき：全画面でスコアを出す。調整があれば矢印の横に引いた分を薄く出す
+  function openScore(r){
+    var a = adj(r), t = ADJ[TIERS.indexOf(r.t)], h = hi(r) ? ' hi' : '', sc;
+    if (!r.score) sc = '<div class="none">スコアなし</div>';
+    else if (a) sc = '<div class="raw">' + esc(r.score) + '</div><div class="ar">↓<small>−' + (t[1] / 10000) + '%</small></div><div class="fin' + h + '">' + esc(a) + '</div>';
+    else sc = '<div class="fin' + h + '">' + esc(r.score) + '</div>';
+    var ov = document.createElement('div'); ov.className = 'sov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    ov.innerHTML = '<button class="sovx" type="button" aria-label="閉じる">×</button><div class="sovb">' + img(r.name) +
+      '<div class="bz">' + badge(r) + '</div>' +
+      '<div class="top">' + lv(r.t, r.k) + mark(r) + '</div><div class="nm">' + esc(r.name) + '</div>' +
+      '<div class="by">' + (r.by ? '<span class="byl">推薦</span><b>' + esc(r.by) + '</b>' : '') +
+        '<span class="byl pl">プレイ</span>' + (r.player === WANT ? '<b class="pw">プレイ募集中</b>' : '<b>' + esc(r.player || r.by) + '</b>') + '</div>' +
+      '<div class="sovs">' + sc + '</div></div>';
+    function close(){ if (ov.parentNode) ov.parentNode.removeChild(ov); document.removeEventListener('keydown', onKey); }
+    function onKey(e){ if (e.key === 'Escape') close(); }
+    ov.addEventListener('click', close);   // どこを押しても閉じる
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
   }
   function scoreHTML(r, big){
     var a = adj(r), h = hi(r) ? ' hi' : '';
@@ -404,7 +437,7 @@ h1:has(+ .sub:empty){margin-bottom:12px}
       '<div class="nm">' + esc(r.name) + '</div>' +
       (spinning ? '' : '<div class="by">' + (r.by ? '<span class="byl">推薦</span><b>' + esc(r.by) + '</b>' : '') +
         '<span class="byl pl">プレイ</span>' + (r.player === WANT ? '<b class="pw">プレイ募集中</b>' : '<b>' + esc(r.player || r.by) + '</b>') + '</div>') +
-      (spinning ? '' : '<div class="dsc">' + (r.score ? scoreHTML(r, true) : '<div class="sc none">スコアなし</div>') + '</div>') + '</div>' +
+      '</div>' +
       '<div class="bz">' + (spinning ? '' : badge(r)) + '</div>';
   }
   function renderDraw(){
@@ -427,7 +460,6 @@ h1:has(+ .sub:empty){margin-bottom:12px}
   function spin(i, wait, fin){
     var ps = pool(); if (!ps.length || !fin) return;
     var card = document.getElementById('c' + i), step = 0;
-    card.classList.remove('open');
     var steps = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || ps.length < 2 ? 0 : 20;
     setBusy(1);
     function tick(){
@@ -449,9 +481,9 @@ h1:has(+ .sub:empty){margin-bottom:12px}
       for (var i = 0; i < nDraw(); i++){ var f = pickFor(i, taken); taken.push(f); spin(i, i * 220, f); }
       return;
     }
-    // 抽選された曲を押すとスコアを出す（もう一度押すと隠す）
+    // 抽選された曲を押すと、全画面でスコアを出す
     var dc = t.closest ? t.closest('.dcard') : null;
-    if (dc && !dc.classList.contains('blank') && !dc.classList.contains('spin')) dc.classList.toggle('open');
+    if (dc && !dc.classList.contains('blank') && !dc.classList.contains('spin')){ var r = drawn[+dc.id.slice(1)]; if (r) openScore(r); }
   });
 
   /* ---- 切り替え ---- */
