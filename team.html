@@ -27,6 +27,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block;flex:none}
 .dot.on{background:var(--ok)}.dot.err{background:var(--err)}
 .view{display:none}.view.on{display:block}
+.caution{color:var(--err);font-size:12.5px;font-weight:700;margin:-4px 0 12px}
 
 /* チームを選ぶ */
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
@@ -37,7 +38,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 /* 前半・後半 */
 .sec{margin:18px 0 8px;display:inline-flex;align-items:center;gap:12px;background:#173d5c;color:#fff;font-weight:900;font-size:14px;letter-spacing:.04em;padding:7px 16px;border-radius:4px}
 .sec .tm{font-family:'Orbitron',sans-serif;font-weight:700;font-size:13px;letter-spacing:0}
-.sec:first-child{margin-top:0}
+.sec:first-child,[data-dl] + .sec{margin-top:0}
 .game{background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden}
 .gh{display:flex;align-items:baseline;gap:10px;padding:11px 14px 9px}
 .gh .no{font-family:'Orbitron',sans-serif;font-weight:800;font-size:15px;color:var(--accent);min-width:20px}
@@ -70,7 +71,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 .tcol .add button{height:36px;padding:0 10px;font-size:13px;border-radius:9px}
 .none{font-size:12.5px;color:var(--faint);margin:0}
 .p.ro{padding:3px 12px}
-.tcol .ps{margin:0}
+.tcol .tb{display:flex;flex-wrap:wrap;gap:6px}
 .filter{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .filter button{border:1.5px solid var(--border-ctl);background:var(--panel);border-radius:999px;padding:5px 14px;font-weight:800;font-size:13px}
 .filter button.on{background:var(--tc,var(--accent));border-color:var(--tc,var(--accent));color:#fff}
@@ -103,6 +104,7 @@ footer{text-align:center;padding:24px 0 0;display:flex;justify-content:center;al
     <div class="pick" id="pick"></div>
   </section>
 
+  <p class="caution" id="caution" style="display:none">エントリー時と同じ名称で書くようにしてください</p>
   <section class="view" id="v-team"><div id="teamGames"></div></section>
 
   <section class="view" id="v-admin">
@@ -199,14 +201,15 @@ footer{text-align:center;padding:24px 0 0;display:flex;justify-content:center;al
   }
 
   /* ---- 表示 ---- */
-  function gameHead(g, cnt){
+  function gameHead(g, cntKey){
     return '<div class="gh"><span class="no">' + g[0] + '</span><span class="tt">' + esc(g[1]) + (g[2] ? '<small>' + esc(g[2]) + '</small>' : '') + '</span>' +
-      (g[3] ? '<span class="lv">' + esc(g[3]) + '</span>' : '') + (cnt != null ? '<span class="cnt">' + cnt + '人</span>' : '') + '</div>';
+      (g[3] ? '<span class="lv">' + esc(g[3]) + '</span>' : '') + (cntKey ? '<span class="cnt" data-cnt="' + cntKey + '"></span>' : '') + '</div>';
   }
-  function chips(t, no, list, ro){
-    return '<div class="ps">' + list.map(function(n, i){
+  function listOf(t, no){ return data[t.id] && data[t.id][no] || []; }
+  function chipsInner(t, no, list, ro){
+    return list.map(function(n, i){
       return '<span class="p' + (ro ? ' ro' : '') + '"><span>' + esc(n) + '</span>' + (ro ? '' : '<button type="button" aria-label="' + esc(n) + ' を外す" data-rm="' + t.id + ':' + no + ':' + i + '">×</button>') + '</span>';
-    }).join('') + '</div>';
+    }).join('');
   }
   function addBox(t, no, small){
     return '<form class="add" data-add="' + t.id + ':' + no + '"><input maxlength="' + MAX_NAME + '" placeholder="' + (small ? '名前' : '出場者の名前') + '" list="names-' + t.id + '" enterkeyhint="done" autocomplete="off"><button type="submit">追加</button></form>';
@@ -217,6 +220,19 @@ footer{text-align:center;padding:24px 0 0;display:flex;justify-content:center;al
     for (var no in d) d[no].forEach(function(n){ if (!seen[n]){ seen[n] = 1; out.push(n); } });
     return '<datalist id="names-' + t.id + '">' + out.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
   }
+  /* 中身だけ書き換える（変わったところだけ。入力欄や画面の位置はそのまま） */
+  function setHTML(el, h){ if (el._h !== h){ el._h = h; el.innerHTML = h; } }
+  function patch(){
+    document.querySelectorAll('.view.on [data-ps]').forEach(function(el){
+      var a = el.getAttribute('data-ps').split(':'), t = teamOf(a[0]), no = +a[1], list = listOf(t, no), ro = el.classList.contains('ro');
+      setHTML(el, ro && !list.length ? '<p class="none">未登録</p>' : chipsInner(t, no, list, ro));
+    });
+    document.querySelectorAll('.view.on [data-cnt]').forEach(function(el){
+      var a = el.getAttribute('data-cnt').split(':'), n = listOf(teamOf(a[0]), +a[1]).length + '人';
+      if (el.textContent !== n) el.textContent = n;
+    });
+    document.querySelectorAll('.view.on [data-dl]').forEach(function(el){ setHTML(el, namesList(teamOf(el.getAttribute('data-dl')))); });
+  }
   // 入力中の欄があれば、作り直したあとに元に戻す
   function keepFocus(fn){
     var a = document.activeElement, form = a && a.closest && a.closest('[data-add]');
@@ -226,10 +242,10 @@ footer{text-align:center;padding:24px 0 0;display:flex;justify-content:center;al
   }
   function renderTeam(){
     var t = myTeam(); if (!t) return;
-    $('teamGames').innerHTML = namesList(t) + SECS.map(function(s){
+    $('teamGames').innerHTML = '<div data-dl="' + t.id + '"></div>' + SECS.map(function(s){
       return '<div class="sec">' + '<span class="tm">' + s.tm + '</span>' + s.t + '</div>' + s.games.map(function(g){
-        var list = data[t.id] && data[t.id][g[0]] || [];
-        return '<div class="game">' + gameHead(g, list.length) + '<div class="gb">' + chips(t, g[0], list) + addBox(t, g[0]) + '</div></div>';
+        var k = t.id + ':' + g[0];
+        return '<div class="game">' + gameHead(g, k) + '<div class="gb"><div class="ps" data-ps="' + k + '"></div>' + addBox(t, g[0]) + '</div></div>';
       }).join('');
     }).join('');
   }
@@ -237,16 +253,15 @@ footer{text-align:center;padding:24px 0 0;display:flex;justify-content:center;al
     $('filter').innerHTML = '<button type="button" data-f="" class="' + (filterTeam ? '' : 'on') + '">全チーム</button>' +
       TEAMS.map(function(t){ return '<button type="button" data-f="' + t.id + '" class="' + (filterTeam === t.id ? 'on' : '') + '" style="--tc:' + t.c + '">チーム' + t.id + '</button>'; }).join('');
     var shown = filterTeam ? [teamOf(filterTeam)] : TEAMS;
-    $('adminGames').innerHTML = TEAMS.map(namesList).join('') + SECS.map(function(s){
+    $('adminGames').innerHTML = TEAMS.map(function(t){ return '<div data-dl="' + t.id + '"></div>'; }).join('') + SECS.map(function(s){
       return '<div class="sec"><span class="tm">' + s.tm + '</span>' + s.t + '</div>' + s.games.map(function(g){
         if (filterTeam){
-          var t = shown[0], list = data[t.id] && data[t.id][g[0]] || [];
-          return '<div class="game">' + gameHead(g, list.length) + '<div class="gb">' + chips(t, g[0], list) + addBox(t, g[0]) + '</div></div>';
+          var t = shown[0], k = t.id + ':' + g[0];
+          return '<div class="game">' + gameHead(g, k) + '<div class="gb"><div class="ps" data-ps="' + k + '"></div>' + addBox(t, g[0]) + '</div></div>';
         }
         return '<div class="game">' + gameHead(g) + '<div class="all">' + TEAMS.map(function(t){
-          var list = data[t.id] && data[t.id][g[0]] || [];
-          return '<div class="tcol" style="--tc:' + t.c + '"><div class="th">チーム' + t.id + '<em>' + list.length + '人</em></div><div class="tb">' +
-            (list.length ? chips(t, g[0], list, true) : '<p class="none">未登録</p>') + '</div></div>';
+          var k = t.id + ':' + g[0];
+          return '<div class="tcol" style="--tc:' + t.c + '"><div class="th">チーム' + t.id + '<em data-cnt="' + k + '"></em></div><div class="tb ro" data-ps="' + k + '"></div></div>';
         }).join('') + '</div></div>';
       }).join('');
     }).join('');
@@ -262,8 +277,16 @@ footer{text-align:center;padding:24px 0 0;display:flex;justify-content:center;al
     else if (me){ b.style.display = ''; b.style.setProperty('--tc', me.c); b.textContent = 'チーム' + me.id; }
     else b.style.display = 'none';
     $('adminLink').textContent = isAdmin ? 'ログアウト' : '管理者ログイン';
-    keepFocus(function(){ if (v === 'team') renderTeam(); else if (v === 'admin') renderAdmin(); else renderPick(); });
+    $('caution').style.display = v === 'pick' ? 'none' : '';
+    // 画面の形が変わったときだけ作り直す。データが変わっただけなら中身を書き換える
+    var shape = v + ':' + (me ? me.id : '') + ':' + filterTeam;
+    if (shape !== lastShape){
+      lastShape = shape;
+      keepFocus(function(){ if (v === 'team') renderTeam(); else if (v === 'admin') renderAdmin(); else renderPick(); });
+    }
+    patch();
   }
+  var lastShape = '';
 
   /* ---- モーダル ---- */
   function modal(html, onClick){
