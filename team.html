@@ -144,9 +144,11 @@ footer{text-align:center;padding:24px 0 0;display:flex;justify-content:center;al
       [1,'全世界共通リズム感テスト','エンジョイ編'],[2,'全世界共通リズム感テスト','ガチ編'],[3,'オプションが…？'],[4,'maimai3分クッキング'],[5,'革命'],
       [6,'ガチ勝負 Light級','','13'],[7,'ガチ勝負 Middle級','','13+'],[8,'？？？　超危険！！！']]},
     {t:'チーム戦　後半', tm:'15:05 – 16:25', games:[
-      [9,'Phase 2'],[10,'BREaKBREaKBREaK!!!'],[11,'お前のものは俺のもの、','俺のものはお前のもの！'],[12,'ヤミナベ!!!!','（???ピックアップ中！）'],[13,'Never Give Up!'],
+      [16,'？？？　超危険！！！その２'],[17,'ちょっと重いかも'],[9,'Phase 2'],[10,'BREaKBREaKBREaK!!!'],[11,'お前のものは俺のもの、','俺のものはお前のもの！'],[12,'ヤミナベ!!!!','（???ピックアップ中！）'],[13,'Never Give Up!'],
       [14,'ガチ勝負 Heavy級','','14'],[15,'ガチ勝負 Champion級','','14+']]}
   ];
+  /* 種目の先頭の数字（g[0]）は保存用の番号で、あとから足した種目は 16・17…。画面の番号は上から数え直す */
+  var DISP = {}; (function(){ var n = 0; SECS.forEach(function(s){ s.games.forEach(function(g){ DISP[g[0]] = ++n; }); }); })();
   var MAX_NAME = 20, MAX_PLAYERS = 12;
 
   var $ = function(id){ return document.getElementById(id); };
@@ -202,7 +204,7 @@ footer{text-align:center;padding:24px 0 0;display:flex;justify-content:center;al
 
   /* ---- 表示 ---- */
   function gameHead(g, cntKey){
-    return '<div class="gh"><span class="no">' + g[0] + '</span><span class="tt">' + esc(g[1]) + (g[2] ? '<small>' + esc(g[2]) + '</small>' : '') + '</span>' +
+    return '<div class="gh"><span class="no">' + DISP[g[0]] + '</span><span class="tt">' + esc(g[1]) + (g[2] ? '<small>' + esc(g[2]) + '</small>' : '') + '</span>' +
       (g[3] ? '<span class="lv">' + esc(g[3]) + '</span>' : '') + (cntKey ? '<span class="cnt" data-cnt="' + cntKey + '"></span>' : '') + '</div>';
   }
   function listOf(t, no){ return data[t.id] && data[t.id][no] || []; }
