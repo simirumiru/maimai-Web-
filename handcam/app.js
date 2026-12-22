@@ -286,6 +286,7 @@ function mzMask(w, h, f, shape) { // ふちをぼかした形（中は不透明�
   maskCache[key] = c; return c;
 }
 var mzT = [document.createElement('canvas'), document.createElement('canvas'), document.createElement('canvas')];
+function fitCanvas(c, w, h) { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } } // 大きさが同じなら作り直さない
 // src の (sx,sy,sw,sh) をすりガラスにして、dst の (dx,dy,dw,dh) に描く。m はモザイクの設定
 function drawFrost(dst, src, srcW, srcH, m, dx, dy, dw, dh, alpha) {
   var f = Math.round(Math.min(dw, dh) * (m.fe / 100) * 0.5);
@@ -298,14 +299,14 @@ function drawFrost(dst, src, srcW, srcH, m, dx, dy, dw, dh, alpha) {
   var cx0 = sx0 / kx - ex, cy0 = sy0 / ky - ey, cw = (sx1 - sx0) / kx, ch = (sy1 - sy0) / ky;
   var A = mzT[0], B = mzT[1], C = mzT[2];
   var sw = Math.max(2, Math.round(ew / blurPx)), sh = Math.max(2, Math.round(eh / blurPx));
-  A.width = sw; A.height = sh; var a = A.getContext('2d'); a.imageSmoothingEnabled = true; a.imageSmoothingQuality = 'high';
+  fitCanvas(A, sw, sh); var a = A.getContext('2d'); a.imageSmoothingEnabled = true; a.imageSmoothingQuality = 'high';
   // 端の色で埋めてから縮める（画面の端でも黒くならないように）
   a.drawImage(src, sx0, sy0, sx1 - sx0, sy1 - sy0, 0, 0, sw, sh);
   a.drawImage(src, sx0, sy0, sx1 - sx0, sy1 - sy0, cx0 / ew * sw, cy0 / eh * sh, cw / ew * sw, ch / eh * sh);
   var mw = Math.min(Math.round(ew), sw * 4), mh = Math.min(Math.round(eh), sh * 4);
-  B.width = mw; B.height = mh; var b = B.getContext('2d'); b.imageSmoothingEnabled = true; b.imageSmoothingQuality = 'high';
+  fitCanvas(B, mw, mh); var b = B.getContext('2d'); b.imageSmoothingEnabled = true; b.imageSmoothingQuality = 'high';
   b.drawImage(A, 0, 0, mw, mh);
-  C.width = Math.max(1, Math.round(ew)); C.height = Math.max(1, Math.round(eh)); var c = C.getContext('2d');
+  fitCanvas(C, Math.max(1, Math.round(ew)), Math.max(1, Math.round(eh))); var c = C.getContext('2d');
   c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
   c.drawImage(B, 0, 0, C.width, C.height);
@@ -387,7 +388,8 @@ function fontsReady() {
   var txt = [S.title, S.artist, 'Lv.' + S.level, 'Player: ' + S.player, '0123456789'].join('');
   if (fontP && txt === fontText) return fontP;
   fontText = txt;
-  fontP = (document.fonts && document.fonts.load) ? document.fonts.load(fontStr(40), txt).then(function () { return document.fonts.ready; }) : Promise.resolve();
+  var ld = (document.fonts && document.fonts.load) ? document.fonts.load(fontStr(40), txt).then(function () { return document.fonts.ready; }) : Promise.resolve();
+  fontP = Promise.race([ld.catch(function () {}), sleep(4000)]); // ネットが切れていても止まらない
   return fontP;
 }
 
@@ -894,36 +896,46 @@ function esdsFromMoov(b) {
   }
 }
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+// 何かが起きたら起こしてもらう（setTimeout で少しずつ待つと、iPhone では1回に4ミリ秒以上かかり、何千コマ分も積み重なって遅くなる）
+function Waker() { this.r = null; }
+Waker.prototype.wait = function () { var me = this; return new Promise(function (r) { me.r = r; }); };
+Waker.prototype.wake = function () { var r = this.r; if (r) { this.r = null; r(); } };
 // tFrom〜tTo の映像を1コマずつ handle(frame, 秒) に渡す
 function decodeRange(m, tFrom, tTo, handle, prog) {
   return new Promise(function (resolve, reject) {
-    var q = [], err = null, flushed = false, flushing = false;
-    var dec = new VideoDecoder({ output: function (f) { q.push(f); }, error: function (e) { err = e; } });
+    var q = [], err = null, flushed = false, flushing = false, wk = new Waker(), lastP = 0;
+    var dec = new VideoDecoder({ output: function (f) { q.push(f); wk.wake(); }, error: function (e) { err = e; wk.wake(); } });
     dec.configure({ codec: m.v.codec, codedWidth: m.v.w, codedHeight: m.v.h, description: m.v.desc });
     var vs = m.vs, i0 = 0, end = vs.length, i;
     var off = m.v.off || 0;
     for (i = 0; i < vs.length; i++) { if (vs[i].is_sync && vs[i].cts / vs[i].timescale - off <= tFrom) i0 = i; }
     for (i = i0; i < vs.length; i++) { if (vs[i].dts / vs[i].timescale - off > tTo + 1.5) { end = i; break; } }
-    var k = i0, loaded = i0;
+    var k = i0, loaded = i0, pf = null, pfS = -1, pfE = -1;
+    async function load() { // 次の分を読む（さらにその次の分も先に読み始めておく）
+      if (pf && pfS === k) { await pf; loaded = pfE; } else { loaded = Math.min(end, k + 90); await fetchData(m.file, vs, k, loaded); }
+      pfS = loaded; pfE = Math.min(end, loaded + 90); pf = pfE > pfS ? fetchData(m.file, vs, pfS, pfE) : null;
+    }
     (async function loop() {
       try {
         while (true) {
           if (err) throw err;
           while (k < end && dec.decodeQueueSize < 8 && q.length < 4) {
-            if (k >= loaded) { loaded = Math.min(end, k + 90); await fetchData(m.file, vs, k, loaded); }
+            if (k >= loaded) await load();
             var s = vs[k++];
             dec.decode(new EncodedVideoChunk({ type: s.is_sync ? 'key' : 'delta', timestamp: Math.round(1e6 * (s.cts / s.timescale - off)), duration: Math.round(1e6 * s.duration / s.timescale), data: s.data }));
             s.data = null; // 使い終わった中身はすぐ手放す
           }
-          if (k >= end && !flushing) { flushing = true; dec.flush().then(function () { flushed = true; }, function (e) { err = e; }); }
+          if (k >= end && !flushing) { flushing = true; dec.flush().then(function () { flushed = true; wk.wake(); }, function (e) { err = e; wk.wake(); }); }
           if (q.length) {
             var f = q.shift(), t = f.timestamp / 1e6;
             try { if (t >= tFrom - 0.001 && t <= tTo + 0.001) await handle(f, t); } finally { f.close(); }
-            if (prog) prog(Math.min(1, (t - tFrom) / Math.max(0.001, tTo - tFrom)));
+            var now = performance.now();
+            if (prog && now - lastP > 250) { lastP = now; prog(Math.min(1, (t - tFrom) / Math.max(0.001, tTo - tFrom))); }
             continue;
           }
           if (flushed) break;
-          await sleep(1);
+          if (err) throw err;
+          await wk.wait();
         }
         try { dec.close(); } catch (e) {}
         dropData(vs);
@@ -935,8 +947,18 @@ function decodeRange(m, tFrom, tTo, handle, prog) {
 
 // ------------------------------------------------------------ 自動検出（Python 版と同じ手がかり）
 // 紫のリング＝プレイ画面 / 外周ボタンの黄色＝押した光（最初のノーツ）/ 外周ボタンの赤＝AP演出
+// 書き出し・自動検出の間は画面が消えないようにする（画面が消えたり別のアプリに切り替えると、iPhone では処理が止まる）
+var wakeLock = null, busy = 0;
+function requestLock() {
+  try { if (busy && !wakeLock && navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { if (!busy) { w.release(); return; } wakeLock = w; w.addEventListener('release', function () { wakeLock = null; }); }).catch(function () {}); } catch (e) {}
+}
+function keepAwake(on) {
+  busy = Math.max(0, busy + (on ? 1 : -1));
+  if (busy) requestLock(); else if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') requestLock(); });
 $('bDetect').onclick = function () {
-  var btn = this; btn.disabled = true; $('dProg').hidden = false; setP('d', 0, '動画を読み込み中…');
+  var btn = this; btn.disabled = true; $('dProg').hidden = false; setP('d', 0, '動画を読み込み中…'); keepAwake(true);
   demux(videoFile).then(function (m) { return detect(m); }).then(function (r) {
     A = r;
     if (r.first != null) { T.tIn = Math.max(0, r.first - 0.3); T.cutStart = Math.max(0, r.first - 12); }
@@ -949,7 +971,7 @@ $('bDetect').onclick = function () {
     setP('d', 1, '見つけました。プレビューで確かめて、ずれていたら直してください。');
     if (r.first != null) jump(T.tIn);
   }).catch(function (e) { setP('d', 0, ''); $('dMsg').innerHTML = '<span class="err">' + (e.message || e) + '</span>'; })
-    .then(function () { btn.disabled = false; });
+    .then(function () { btn.disabled = false; keepAwake(false); });
 };
 function m0() { return media; }
 function setP(w, p, msg) { $(w + 'Prog').querySelector('i').style.width = Math.round(p * 100) + '%'; if (msg != null) $(w + 'Msg').textContent = msg; }
@@ -958,8 +980,11 @@ async function detect(m) {
   var cx = c.getContext('2d', { willReadFrequently: true });
   var N = m.vs.length, times = new Float32Array(N), purple = new Float32Array(N), ybits = new Uint8Array(N * 1800), rbits = new Uint8Array(N * 1800);
   var buckets = {}, n = 0, dur = m.v.dur;
+  var lastT = -1;
   await decodeRange(m, 0, dur, function (f, t) {
     if (n >= N) return;
+    if (t - lastT < 1 / 31) return; // 60コマの動画は1コマおきに調べる（1/30秒の細かさで十分）
+    lastT = t;
     cx.drawImage(f, 0, 0, W, H);
     var d = cx.getImageData(0, 0, W, H).data, pc = 0, sec = Math.floor(t), bk = buckets[sec];
     if (!bk) bk = buckets[sec] = { a: new Uint16Array(W * H), n: 0 };
@@ -980,7 +1005,7 @@ async function detect(m) {
     times[n] = t; purple[n] = pc / (W * H) * 100; n++;
   }, function (p) { setP('d', p * 0.95, '映像を調べています… ' + Math.round(p * 100) + '%'); });
   // プレイ画面の区間（紫のリングが続いているいちばん長いところ）
-  var fps = m.v.fps, win = Math.max(1, Math.round(fps * 2)), sm = new Float32Array(n), acc = 0, i, j;
+  var fps = Math.max(1, n / Math.max(1, dur)), win = Math.max(1, Math.round(fps * 2)), sm = new Float32Array(n), acc = 0, i, j;
   for (i = 0; i < n; i++) { acc += purple[i]; if (i >= win) acc -= purple[i - win]; sm[Math.max(0, i - (win >> 1))] = acc / Math.min(i + 1, win); }
   var best = [0, 0], st = -1;
   for (i = 0; i <= n; i++) { var on = i < n && sm[i] > 0.6; if (on && st < 0) st = i; if (!on && st >= 0) { if (i - st > best[1] - best[0]) best = [st, i]; st = -1; } }
@@ -1039,7 +1064,7 @@ function largestBox(m, w, h) {
 // ------------------------------------------------------------ 書き出し
 var outBlob = null, outName = 'maimai.mp4';
 $('bExport').onclick = function () {
-  var btn = this; btn.disabled = true; $('res').className = 'res'; $('eProg').hidden = false; setP('e', 0, '準備中…');
+  var btn = this; btn.disabled = true; $('res').className = 'res'; $('eProg').hidden = false; setP('e', 0, '準備中…'); keepAwake(true);
   vid.pause();
   exportVideo().then(function (blob) {
     outBlob = blob;
@@ -1050,7 +1075,7 @@ $('bExport').onclick = function () {
     $('bShare').hidden = !(navigator.canShare && navigator.canShare({ files: [f] }));
     setP('e', 1, 'できました（' + (blob.size / 1048576).toFixed(0) + 'MB）。「保存する」で端末に保存できます。');
   }).catch(function (e) { console.error(e); $('eMsg').innerHTML = '<span class="err">書き出せませんでした：' + (e.message || e) + '</span>'; })
-    .then(function () { btn.disabled = false; });
+    .then(function () { btn.disabled = false; keepAwake(false); });
 };
 $('bSave').onclick = function () {
   if (!outBlob) return;
@@ -1099,9 +1124,13 @@ async function exportVideo() {
   var thin = S.fps === '30' && srcFps > 31, fps = thin ? 30 : srcFps, step = thin ? 1 / 30 : 0, nextT = cutS;
   if (cutE - cutS < 1) throw new Error('動画の始まりと終わりを確かめてください');
   var L = buildElements(OW, OH);
+  // 文字・楽曲画像は ImageBitmap にしておく（毎コマ描くときに、作り直しや転送をしなくて済むので速い）
+  if (typeof createImageBitmap === 'function') {
+    try { await Promise.all(L.els.map(function (e) { return createImageBitmap(e.cv).then(function (b) { e.cv = b; }); })); } catch (e) {}
+  }
   var canvas = document.createElement('canvas'); canvas.width = OW; canvas.height = OH;
-  var cx = canvas.getContext('2d'); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
-  var mzSrc = document.createElement('canvas'); mzSrc.width = OW; mzSrc.height = OH;
+  var cx = canvas.getContext('2d', { alpha: false }); cx.imageSmoothingEnabled = true;
+  if (OW !== sw || OH !== sh) cx.imageSmoothingQuality = 'high'; // 大きさを変えるときだけ、きれいに拡大・縮小する
   var vcfg = await pickVideoCodec(OW, OH, (+S.rate) * 1e6, fps);
   // 音
   var aMode = null, acfg = null;
@@ -1120,7 +1149,8 @@ async function exportVideo() {
   var mux = new Mp4Muxer.Muxer({ target: target, video: { codec: 'avc', width: OW, height: OH }, // frameRate は整数しか受け付けない（59.94 などで止まる）ので渡さない
     audio: m.a ? { codec: 'aac', numberOfChannels: m.a.ch, sampleRate: m.a.rate } : undefined, fastStart: false, firstTimestampBehavior: 'offset' });
   var encErr = null;
-  var enc = new VideoEncoder({ output: function (ch, meta) { mux.addVideoChunk(ch, meta); }, error: function (e) { encErr = e; } });
+  var ewk = new Waker();
+  var enc = new VideoEncoder({ output: function (ch, meta) { mux.addVideoChunk(ch, meta); ewk.wake(); }, error: function (e) { encErr = e; ewk.wake(); } });
   enc.configure(vcfg);
   var nf = 0, gop = Math.max(1, Math.round(fps * 2)), fdur = Math.round(1e6 / fps);
   await decodeRange(m, cutS, cutE, async function (f, t) {
@@ -1129,12 +1159,12 @@ async function exportVideo() {
     var ts = thin ? nextT : t; // 間引くときは、時刻を 1/30 秒ずつの等間隔にそろえる
     nextT += step; if (nextT < t - step * 0.5) nextT = t + step;
     cx.drawImage(f, 0, 0, OW, OH);
-    if (S.mz.length) { mzSrc.getContext('2d').drawImage(canvas, 0, 0); drawMosaics(cx, mzSrc, OW, OH, t, 0, 0, OW, OH); }
+    if (S.mz.length) drawMosaics(cx, f, f.displayWidth, f.displayHeight, t, 0, 0, OW, OH); // 元のコマから直接作る（1枚まるごと写す手間を省く）
     drawOverlay(cx, L, t);
     var a = fadeAmount(t); if (a < 1) { cx.fillStyle = 'rgba(0,0,0,' + (1 - a) + ')'; cx.fillRect(0, 0, OW, OH); }
     var vf = new VideoFrame(canvas, { timestamp: Math.round((ts - cutS) * 1e6), duration: fdur });
     enc.encode(vf, { keyFrame: nf % gop === 0 }); vf.close(); nf++;
-    while (enc.encodeQueueSize > 6) await sleep(1);
+    while (enc.encodeQueueSize > 6 && !encErr) await ewk.wait();
   }, function (p) { setP('e', p * 0.9, '書き出し中… ' + Math.round(p * 100) + '%'); });
   await enc.flush(); enc.close();
   if (encErr) throw encErr;
