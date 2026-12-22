@@ -134,6 +134,9 @@ details.more[open]>summary::before{content:'− '}
 .pcard.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(34,160,90,.18)}
 .pcard.on span{color:var(--accent)}
 .pcard.cus{cursor:default}
+.glow{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--panel);margin-bottom:10px}
+.glow .gh b{font-size:14px;color:var(--accent)}
+.glow .gh small{display:block;font-size:11.5px;color:var(--dim);margin:2px 0 4px}
 .cdet{border:1px solid var(--border);border-radius:12px;padding:0 12px;background:var(--panel)}
 .cdet summary{cursor:pointer;font-weight:700;font-size:14px;padding:12px 0;color:var(--accent);list-style:none}
 .cdet summary::-webkit-details-marker{display:none}
@@ -261,8 +264,12 @@ footer{font-size:11px;color:var(--faint);text-align:center;margin-top:14px}
 
     <section class="step" data-name="色">
       <h2><span class="n">4</span>文字の色</h2>
-      <p class="lead">下の見本から好きな色を押すと、上の動画の文字がその色になります。光の付き方（加工）は変わらず、色だけが変わります。</p>
+      <p class="lead">下の見本から好きな色を押すと、上の動画の文字がその色になります。光り方の強さは「光の強さ」で変えられます。</p>
       <div class="presets" id="presets"></div>
+      <div class="glow">
+        <div class="gh"><b>光の強さ</b><small>0% で光なし・100% がふつう・200% で強く光ります</small></div>
+        <div id="glowBox"></div>
+      </div>
       <details class="cdet" id="cdet">
         <summary>部分ごとに色を変える</summary>
         <div id="colors"></div>

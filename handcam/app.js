@@ -26,6 +26,7 @@ S.colors = S.colors || null;  // null = 楽曲画像から自動
 S.preset = S.preset || 'auto';
 S.off = S.off || { text: { i: 0, o: 0 }, jacket: { i: 0, o: 0 }, player: { i: 0, o: 0 } };
 S.res = S.res || '1080'; S.rate = S.rate || '8'; S.fps = S.fps || '30';
+S.gl = S.gl || { near: 100, glow: 100 }; // 光の強さ（%）。100 が今までどおり
 S.mz = Array.isArray(S.mz) ? S.mz : [];   // モザイク {x,y,w,h（画面に対する割合・中心）, shape, str, fe, t0, t1}
 var mzSel = S.mz.length ? 0 : -1;
 // 動画ごとに変わるもの（保存しない）
@@ -36,7 +37,7 @@ var videoFile = null, jacketImg = null, autoPal = null;
 
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ title: S.title, artist: S.artist, level: S.level, player: S.player, layout: S.layout, side: S.side,
-    colors: S.colors, preset: S.preset, off: S.off, res: S.res, rate: S.rate, fps: S.fps, mz: S.mz })); } catch (e) {}
+    colors: S.colors, preset: S.preset, off: S.off, res: S.res, rate: S.rate, fps: S.fps, gl: S.gl, mz: S.mz })); } catch (e) {}
 }
 function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
 
@@ -169,8 +170,9 @@ function textLayer(txt, px, s, pal, only) {
       }
     }
   }
-  if (!only || only === 'glow') over(pal.glow, function (i) { return glowA[i]; }, 1.25);
-  if (!only || only === 'near') over(pal.near, function (i) { return nearA[i]; }, 1.3);
+  var gk = (S.gl && S.gl.glow != null ? S.gl.glow : 100) / 100, nk = (S.gl && S.gl.near != null ? S.gl.near : 100) / 100; // 光の強さ（100% で今までどおり）
+  if ((!only || only === 'glow') && gk > 0) over(pal.glow, function (i) { return glowA[i]; }, 1.25 * gk);
+  if ((!only || only === 'near') && nk > 0) over(pal.near, function (i) { return nearA[i]; }, 1.3 * nk);
   if (!only || only === 'fill' || only === 'edge') over(only === 'edge' ? { a: [70, 70, 70], b: [70, 70, 70] } : pal.fill, function (i) { return fillA[i]; }, 1);
   if (!only || only === 'edge') over(pal.edge, function (i) { return Math.max(0, fillA[i] - er[i]); }, only === 'edge' ? 1 : 0.45);
   var img = cx.createImageData(w, h), d = img.data;
@@ -513,6 +515,14 @@ function buildColors() {
     pb.appendChild(b);
   });
   if (S.preset === 'custom') pb.appendChild(el('div', { class: 'pcard on cus' }, [sampleCanvas(curPal()), el('span', { text: '自分で決めた色' })]));
+  // 光の強さ
+  var gb = $('glowBox');
+  if (!gb.childNodes.length) {
+    var gt = null, regl = function () { rebuildPreview(); save(); clearTimeout(gt); gt = setTimeout(buildColors, 250); };
+    gb.appendChild(slider({ label: '文字のまわりの光', min: 0, max: 200, step: 5, fmt: function (v) { return v + '%'; }, get: function () { return S.gl.near; }, set: function (v) { S.gl.near = v; regl(); } }));
+    gb.appendChild(slider({ label: '外に広がる光', min: 0, max: 200, step: 5, fmt: function (v) { return v + '%'; }, get: function () { return S.gl.glow; }, set: function (v) { S.gl.glow = v; regl(); } }));
+    gb.appendChild(el('div', { class: 'row', style: 'margin-top:4px' }, [el('button', { class: 'btn sm', text: '光の強さを元に戻す', onclick: function () { S.gl = { near: 100, glow: 100 }; Array.prototype.forEach.call(gb.querySelectorAll('.sl'), function (r) { r._sync(); }); regl(); } })]));
+  }
   // 部分ごとに決める
   var cs = S.colors || toColorState(autoPal || palFromHue(25)), box = $('colors'); box.innerHTML = '';
   function setCol(k, v) {
