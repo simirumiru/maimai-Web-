@@ -128,7 +128,38 @@ details.more[open]>summary::before{content:'− '}
 .sw.off{opacity:.25;pointer-events:none}
 .gchk{font-size:12px;font-weight:700;color:var(--dim);display:flex;align-items:center;gap:4px;white-space:nowrap}
 .gchk input{width:18px;height:18px;accent-color:var(--accent)}
-.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:10px}
+.pcard{font:inherit;border:2px solid var(--border);background:var(--panel);border-radius:12px;padding:5px;cursor:pointer;display:flex;flex-direction:column;gap:4px;text-align:center}
+.pcard span{font-size:12.5px;font-weight:700;color:var(--dim)}
+.pcard.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(34,160,90,.18)}
+.pcard.on span{color:var(--accent)}
+.pcard.cus{cursor:default}
+.cdet{border:1px solid var(--border);border-radius:12px;padding:0 12px;background:var(--panel)}
+.cdet summary{cursor:pointer;font-weight:700;font-size:14px;padding:12px 0;color:var(--accent);list-style:none}
+.cdet summary::-webkit-details-marker{display:none}
+.cdet summary::before{content:'＋ '}
+.cdet[open] summary::before{content:'− '}
+.cdet .ch{margin:12px 0 6px;font-size:13px}
+.parts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.part{font:inherit;font-size:12px;font-weight:700;border:2px solid var(--border);background:var(--panel);border-radius:10px;padding:8px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--text)}
+.part i{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.part.on{border-color:var(--accent);color:var(--accent)}
+.pinfo{display:grid;grid-template-columns:1fr;gap:6px;margin-top:8px}
+.pinfo p{margin:0;font-size:12px;color:var(--dim);line-height:1.55}
+.pinfo p b{color:var(--text)}
+.ends{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.end{font:inherit;font-size:13px;font-weight:700;border:2px solid var(--border);background:var(--panel);border-radius:10px;padding:8px;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--text)}
+.end i{width:24px;height:24px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.end.on{border-color:var(--accent);color:var(--accent)}
+.gbar{grid-column:1/-1;height:12px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.hint{font-size:11.5px;color:var(--dim);margin:6px 0 0}
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;padding-bottom:14px}
+.swc{position:relative;height:40px;border-radius:10px;border:2px solid rgba(0,0,0,.12);cursor:pointer;padding:0}
+.swc.on{outline:3px solid var(--accent);outline-offset:2px}
+.swc.more{grid-column:span 2;display:flex;align-items:center;justify-content:center;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);overflow:hidden}
+.swc.more span{background:rgba(255,255,255,.9);font-size:12px;font-weight:700;padding:3px 8px;border-radius:12px;pointer-events:none}
+.swc.more input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+@media(max-width:420px){.presets{grid-template-columns:1fr 1fr}}
 .chip{font:inherit;font-size:12.5px;font-weight:700;border:1px solid var(--ctl);background:var(--panel);border-radius:20px;padding:5px 11px;cursor:pointer;display:flex;align-items:center;gap:6px}
 .chip i{width:14px;height:14px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 /* モザイク */
@@ -230,9 +261,12 @@ footer{font-size:11px;color:var(--faint);text-align:center;margin-top:14px}
 
     <section class="step" data-name="色">
       <h2><span class="n">4</span>文字の色</h2>
-      <p class="lead">文字の加工（光の付き方）は固定で、変えられるのは色だけです。グラデーションは上から下に変わります。</p>
+      <p class="lead">下の見本から好きな色を押すと、上の動画の文字がその色になります。光の付き方（加工）は変わらず、色だけが変わります。</p>
       <div class="presets" id="presets"></div>
-      <div id="colors"></div>
+      <details class="cdet" id="cdet">
+        <summary>部分ごとに色を変える</summary>
+        <div id="colors"></div>
+      </details>
     </section>
 
     <section class="step" data-name="モザイク" id="mzCard">
@@ -247,6 +281,7 @@ footer{font-size:11px;color:var(--faint);text-align:center;margin-top:14px}
       <h2><span class="n">6</span>書き出し</h2>
       <div class="grid">
         <label class="f"><span>画質</span><select id="oRes"><option value="1080">1080p（おすすめ）</option><option value="src">元の動画のまま</option></select></label>
+        <label class="f"><span>なめらかさ（書き出しの速さ）</span><select id="oFps"><option value="30" selected>速い（30コマ・おすすめ）</option><option value="src">元の動画のまま（60コマなら書き出しに約2倍の時間）</option></select></label>
         <label class="f"><span>ファイルの大きさ</span><select id="oRate"><option value="12">高画質（3分で約270MB）</option><option value="8" selected>標準（3分で約180MB）</option><option value="5">軽め（3分で約110MB）</option></select></label>
       </div>
       <button class="btn pri big" id="bExport" style="margin-top:10px" disabled>動画を書き出す</button>
