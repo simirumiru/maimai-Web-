@@ -9,6 +9,7 @@ ap.add_argument('--seed', help='t,x,y,w,h 最初に顔がある場所（無け�
 ap.add_argument('--fix', nargs='*', default=[], help='t,x,y 外れた所の正しい位置（その時刻から追い直す）')
 ap.add_argument('--sheet', help='確認用の一覧画像')
 ap.add_argument('--every', type=float, default=2.0, help='確認画像の間隔（秒）')
+ap.add_argument('--nodetect', action='store_true', help='顔を探して合わせ直すのをやめ、見た目だけで追いかける')
 ap.add_argument('--size', help='w,h 出力するモザイクの大きさ（割合）。頭全体を隠す大きさにする')
 ap.add_argument('--off', help='dx,dy 追いかけた場所からのずらし（割合）')
 a = ap.parse_args()
@@ -75,7 +76,7 @@ for i in range(N):
         ok2, b = tracker.update(fr)
         if ok2: box = tuple(float(v) for v in b)
         # ときどき顔を探して、近くにあれば合わせ直す（追いかけのずれを防ぐ）
-        if i % 5 == 0:
+        if i % 5 == 0 and not a.nodetect:
             x, y, w, h = box
             d = detect(gray, (x - w, y - h, w * 3, h * 3))
             near = [r for r in d if iou(r, box) > 0.15]
