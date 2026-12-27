@@ -137,6 +137,10 @@ details.more[open]>summary::before{content:'− '}
 .glow{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--panel);margin-bottom:10px}
 .glow .gh b{font-size:14px;color:var(--accent)}
 .glow .gh small{display:block;font-size:11.5px;color:var(--dim);margin:2px 0 4px}
+.trk{margin-top:12px}
+.trk .tl{font-size:12px;color:var(--dim);line-height:1.6;margin:0 0 8px}
+.trkon{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:12px;color:var(--dim);line-height:1.5}
+.trkon b{display:block;color:var(--accent);font-size:13px}
 .cdet{border:1px solid var(--border);border-radius:12px;padding:0 12px;background:var(--panel)}
 .cdet summary{cursor:pointer;font-weight:700;font-size:14px;padding:12px 0;color:var(--accent);list-style:none}
 .cdet summary::-webkit-details-marker{display:none}
@@ -282,6 +286,14 @@ footer{font-size:11px;color:var(--faint);text-align:center;margin-top:14px}
       <div class="row" id="mzTabs"></div>
       <button class="btn" id="bMzAdd" style="margin-top:8px">＋ モザイクを足す</button>
       <div id="mzEdit"></div>
+      <details class="cdet trk" id="trkBox">
+        <summary>顔を自動で追いかけるモザイク</summary>
+        <p class="tl">顔の動きは Claude が調べます。<br>① 下のボタンで小さい動画（360p・音なし）を書き出して、Claude に送ってください。<br>② Claude から届いた「顔の動きのデータ」（.json のファイル）を読み込むと、顔を追いかけるモザイクが足されます。</p>
+        <button class="btn" id="bProxy" disabled>① Claude に送る用の小さい動画を書き出す</button>
+        <div class="prog" id="pxProg" hidden><i></i></div><div class="pmsg" id="pxMsg"></div>
+        <div class="row" id="pxRes" hidden><button class="btn pri" id="bPxSave">保存する</button><button class="btn" id="bPxShare" hidden>共有</button></div>
+        <label class="btn" style="margin:10px 0 14px;display:block;text-align:center">② 顔の動きのデータを読み込む<input type="file" id="inTrack" accept=".json,application/json" hidden></label>
+      </details>
     </section>
 
     <section class="step" data-name="書き出し">

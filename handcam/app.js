@@ -328,7 +328,7 @@ function mzAlpha(m, t) {
 function drawMosaics(dst, src, srcW, srcH, t, ox, oy, W, H) {
   S.mz.forEach(function (m) {
     var al = mzAlpha(m, t); if (al <= 0.003) return;
-    var dw = m.w * W, dh = m.h * H, dx = ox + m.x * W - dw / 2, dy = oy + m.y * H - dh / 2;
+    var c = mzAt(m, t), dw = m.w * W, dh = m.h * H, dx = ox + c.x * W - dw / 2, dy = oy + c.y * H - dh / 2;
     if (ox || oy) { // プレビュー：元の映像の座標に合わせて描き先も同じ倍率で扱う
       var tmp = drawMosaics.pv || (drawMosaics.pv = document.createElement('canvas'));
       if (tmp.width !== W || tmp.height !== H) { tmp.width = W; tmp.height = H; }
@@ -366,7 +366,7 @@ function tick() {
     if (S.mz.length && vid.videoWidth && vid.readyState >= 2) drawMosaics(octx, vid, vid.videoWidth, vid.videoHeight, t, r.x, r.y, r.w, r.h);
     drawOverlay(octx, PV.L, t, r.x, r.y);
     if (mzSel >= 0 && S.mz[mzSel] && mzActive()) {
-      var mm = S.mz[mzSel], bw = mm.w * r.w, bh = mm.h * r.h, bx = r.x + mm.x * r.w - bw / 2, by = r.y + mm.y * r.h - bh / 2;
+      var mm = S.mz[mzSel], mc = mzAt(mm, t), bw = mm.w * r.w, bh = mm.h * r.h, bx = r.x + mc.x * r.w - bw / 2, by = r.y + mc.y * r.h - bh / 2;
       octx.save(); octx.setLineDash([8, 6]); octx.lineWidth = 2; octx.strokeStyle = mzAlpha(mm, t) > 0 ? '#7ee787' : 'rgba(255,255,255,.7)';
       if (mm.shape === 'ellipse') { octx.beginPath(); octx.ellipse(bx + bw / 2, by + bh / 2, bw / 2, bh / 2, 0, 0, Math.PI * 2); octx.stroke(); } else octx.strokeRect(bx, by, bw, bh);
       octx.restore();
@@ -633,6 +633,21 @@ function newMosaic() {
   var d = vid.duration || 10;
   return { x: 0.25, y: 0.4, w: 0.22, h: 0.3, shape: 'ellipse', str: 60, fe: 45, t0: videoFile ? +T.cutStart.toFixed(2) : 0, t1: videoFile ? +T.cutEnd.toFixed(2) : d };
 }
+// その時刻のモザイクの中心。顔の動きのデータ（trk）があれば、その位置＋ずらし（ox, oy）
+function mzAt(m, t) {
+  var k = m.trk && m.trk.k;
+  if (!k || !k.length) return { x: m.x, y: m.y };
+  var lo = 0, hi = k.length - 1, x, y;
+  if (t <= k[0][0]) { x = k[0][1]; y = k[0][2]; }
+  else if (t >= k[hi][0]) { x = k[hi][1]; y = k[hi][2]; }
+  else {
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (k[mid][0] <= t) lo = mid; else hi = mid; }
+    var a = k[lo], b = k[hi], f = (t - a[0]) / Math.max(1e-6, b[0] - a[0]);
+    x = a[1] + (b[1] - a[1]) * f; y = a[2] + (b[2] - a[2]) * f;
+  }
+  return { x: x + (m.ox || 0), y: y + (m.oy || 0) };
+}
+function trkRange(m) { var k = m.trk.k; return k[0][0].toFixed(1) + '秒〜' + k[k.length - 1][0].toFixed(1) + '秒'; }
 function buildMosaic() {
   var tabs = $('mzTabs'); tabs.innerHTML = '';
   S.mz.forEach(function (m, i) {
@@ -648,8 +663,13 @@ function buildMosaic() {
   });
   wrap.appendChild(el('div', { class: 'row' }, [el('span', { style: 'font-size:12.5px;font-weight:700;color:var(--dim)', text: '形' }), el('div', { style: 'flex:1' }, [seg])]));
   mzRows = {};
+  if (m.trk) {
+    wrap.appendChild(el('div', { class: 'trkon' }, [el('b', { text: '顔を自動で追いかけています' }),
+      el('span', { text: '（データ：' + trkRange(m) + '）ずれていたら、上の動画を指でなぞると全体を少しずらせます。' })]));
+  }
   MZ_UI.forEach(function (d) {
     var k = d[0];
+    if (m.trk && (k === 'x' || k === 'y')) return;
     var row = slider({ label: d[1], min: d[2], max: d[3], step: d[4], nudge: d[5] === 'pct' ? 0.01 : 1,
       fmt: function (v) { return d[5] === 'pct' ? Math.round(v * 100) + '%' : Math.round(v); },
       get: function () { return m[k]; }, set: function (v) { m[k] = v; save(); } });
@@ -663,6 +683,9 @@ function buildMosaic() {
     el('button', { class: 'btn sm', text: '最初から最後まで出す', onclick: function () { m.t0 = +T.cutStart.toFixed(2); m.t1 = +T.cutEnd.toFixed(2); save(); buildMosaic(); } }),
     el('button', { class: 'btn sm', text: '複製', onclick: function () { var c = JSON.parse(JSON.stringify(m)); c.x = Math.min(1, c.x + 0.05); c.y = Math.min(1, c.y + 0.05); S.mz.push(c); mzSel = S.mz.length - 1; save(); buildMosaic(); } }),
     el('button', { class: 'btn sm', style: 'color:var(--danger)', text: '消す', onclick: function () { S.mz.splice(mzSel, 1); mzSel = Math.min(mzSel, S.mz.length - 1); save(); buildMosaic(); } })]));
+  if (m.trk) wrap.appendChild(el('div', { class: 'row', style: 'margin-top:6px' }, [
+    el('button', { class: 'btn sm', text: 'ずらしを元に戻す', onclick: function () { m.ox = 0; m.oy = 0; save(); } }),
+    el('button', { class: 'btn sm', text: '追いかけるのをやめる', onclick: function () { var c = mzAt(m, vid.currentTime || 0); m.x = c.x; m.y = c.y; delete m.trk; delete m.ox; delete m.oy; save(); buildMosaic(); } })]));
   box.appendChild(wrap);
 }
 var mzRows = {};
@@ -677,7 +700,8 @@ function showTip(msg) { var t = $('tip'); if (!videoFile) return; t.textContent 
 (function () {
   var pts = {}, g = null;
   function pos(e) { var b = ov.getBoundingClientRect(), r = contentRect(), dpr = ov.width / b.width; return { x: ((e.clientX - b.left) * dpr - r.x) / r.w, y: ((e.clientY - b.top) * dpr - r.y) / r.h, sx: e.clientX, sy: e.clientY }; }
-  function mzHit(p) { for (var i = S.mz.length - 1; i >= 0; i--) { var m = S.mz[i]; if (Math.abs(p.x - m.x) <= m.w / 2 + 0.03 && Math.abs(p.y - m.y) <= m.h / 2 + 0.03) return i; } return -1; }
+  function mzHit(p) { for (var i = S.mz.length - 1; i >= 0; i--) { var m = S.mz[i], c = mzAt(m, vid.currentTime || 0); if (Math.abs(p.x - c.x) <= m.w / 2 + 0.03 && Math.abs(p.y - c.y) <= m.h / 2 + 0.03) return i; } return -1; }
+  function mzBase(m) { return m.trk ? { x: m.ox || 0, y: m.oy || 0 } : { x: m.x, y: m.y }; } // 指で動かす元（顔を追いかけるモザイクは「ずらし」の量）
   function elHit(p) { // 位置の手順：押した所にある部品（文字・楽曲画像・Player）
     if (!PV) return null; var r = PV.r, x = p.x * r.w, y = p.y * r.h, best = null;
     PV.L.els.forEach(function (e) { var pad = 10; if (x >= e.x - pad && x <= e.x + e.cv.width + pad && y >= e.y - pad && y <= e.y + e.cv.height + pad) best = e.g; });
@@ -699,7 +723,7 @@ function showTip(msg) { var t = $('tip'); if (!videoFile) return; t.textContent 
     var n = stepName();
     if (n === 'モザイク' && S.mz.length) {
       var h = mzHit(p); if (h >= 0 && h !== mzSel) { mzSel = h; buildMosaic(); }
-      if (mzSel >= 0 && S.mz[mzSel]) { g = { kind: 'mz', p: p, x: S.mz[mzSel].x, y: S.mz[mzSel].y, moved: false }; e.preventDefault(); return; }
+      if (mzSel >= 0 && S.mz[mzSel]) { var b0 = mzBase(S.mz[mzSel]); g = { kind: 'mz', p: p, x: b0.x, y: b0.y, moved: false }; e.preventDefault(); return; }
     }
     if (n === '位置') {
       var grp = elHit(p);
@@ -723,7 +747,8 @@ function showTip(msg) { var t = $('tip'); if (!videoFile) return; t.textContent 
       syncLayout(); rebuildPreview();
     } else if (g.kind === 'mz') {
       var mm = S.mz[mzSel]; if (!mm) return;
-      mm.x = Math.max(0, Math.min(1, g.x + p.x - g.p.x)); mm.y = Math.max(0, Math.min(1, g.y + p.y - g.p.y)); syncMzSliders();
+      if (mm.trk) { mm.ox = Math.max(-0.5, Math.min(0.5, g.x + p.x - g.p.x)); mm.oy = Math.max(-0.5, Math.min(0.5, g.y + p.y - g.p.y)); }
+      else { mm.x = Math.max(0, Math.min(1, g.x + p.x - g.p.x)); mm.y = Math.max(0, Math.min(1, g.y + p.y - g.p.y)); syncMzSliders(); }
     } else if (g.kind === 'lay') {
       // 動画の高さ 720 を基準にした大きさに直す
       var dx = (p.x - g.p.x) * PV.r.w * 720 / PV.r.h, dy = (p.y - g.p.y) * 720, sg = sideNow() === 'left' ? 1 : -1, L2 = S.layout, c2 = function (v, a, b) { return Math.max(a, Math.min(b, Math.round(v))); };
@@ -741,7 +766,7 @@ function showTip(msg) { var t = $('tip'); if (!videoFile) return; t.textContent 
     if (!had || !g) return;
     if (list().length === 1 && (g.kind === 'mzPinch' || g.kind === 'layPinch')) { // 2本指の片方を離した：残りの指で続けて動かせるように
       var q = list()[0];
-      g = g.kind === 'mzPinch' ? { kind: 'mz', p: q, x: S.mz[mzSel].x, y: S.mz[mzSel].y, moved: true } : { kind: 'lay', grp: g.grp, p: q, L: Object.assign({}, S.layout), moved: true };
+      g = g.kind === 'mzPinch' ? { kind: 'mz', p: q, x: mzBase(S.mz[mzSel]).x, y: mzBase(S.mz[mzSel]).y, moved: true } : { kind: 'lay', grp: g.grp, p: q, L: Object.assign({}, S.layout), moved: true };
       save(); return;
     }
     if (list().length) return;
@@ -776,7 +801,9 @@ $('inVideo').addEventListener('change', function () {
   vid.onloadedmetadata = function () {
     var d = vid.duration || 10;
     T = { cutStart: 0, tIn: Math.min(1, d), tOut: Math.max(0, d - 1), cutEnd: d, fade: 1.5 };
-    S.mz.forEach(function (m) { m.t0 = 0; m.t1 = d; });
+    S.mz = S.mz.filter(function (m) { return !m.trk || Math.abs((m.trk.dur || 0) - d) < 0.6; }); // 別の動画の顔のデータは使えないので消す
+    S.mz.forEach(function (m) { if (!m.trk) { m.t0 = 0; m.t1 = d; } });
+    mzSel = Math.min(mzSel, S.mz.length - 1);
     refreshTiming(); rebuildPreview(); updateButtons(); buildMosaic();
   };
 });
@@ -805,7 +832,7 @@ document.addEventListener('focusout', function () { setTimeout(function () { var
 window.addEventListener('resize', rebuildPreview);
 var canCodec = typeof VideoDecoder !== 'undefined' && typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 if (!canCodec) $('noCodec').hidden = false;
-function updateButtons() { $('bDetect').disabled = !videoFile || !canCodec; $('bExport').disabled = !videoFile || !canCodec; }
+function updateButtons() { $('bDetect').disabled = !videoFile || !canCodec; $('bExport').disabled = !videoFile || !canCodec; $('bProxy').disabled = !videoFile || !canCodec; }
 
 // ------------------------------------------------------------ 動画の読み込み（mp4box）
 // 動画ファイルの中の大きな箱（ftyp / moov / mdat …）の位置を調べる。映像の中身（mdat）は読まない
@@ -1073,6 +1100,73 @@ function largestBox(m, w, h) {
 
 // ------------------------------------------------------------ 書き出し
 var outBlob = null, outName = 'maimai.mp4';
+// Claude に送る用の小さい動画（顔の動きを調べるため）：動画全体を 360p・15コマ・音なし・文字なしで
+async function exportProxy() {
+  var m = await demux(videoFile);
+  var sw = m.v.w, sh = m.v.h, OH = 360, OW = Math.round(sw * OH / sh / 2) * 2, fps = Math.min(15, m.v.fps), step = 1 / fps, nextT = 0;
+  var canvas = document.createElement('canvas'); canvas.width = OW; canvas.height = OH;
+  var cx = canvas.getContext('2d', { alpha: false }); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+  var vcfg = await pickVideoCodec(OW, OH, 700000, fps);
+  var sink = new BlobSink();
+  var mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.StreamTarget({ onData: function (d, p) { sink.write(d, p); }, chunked: true, chunkSize: 4 * 1048576 }),
+    video: { codec: 'avc', width: OW, height: OH }, fastStart: false, firstTimestampBehavior: 'offset' });
+  var encErr = null, ewk = new Waker();
+  var enc = new VideoEncoder({ output: function (ch, meta) { mux.addVideoChunk(ch, meta); ewk.wake(); }, error: function (e) { encErr = e; ewk.wake(); } });
+  enc.configure(vcfg);
+  var nf = 0, gop = Math.round(fps * 2);
+  await decodeRange(m, 0, m.v.dur, async function (f, t) {
+    if (encErr) throw encErr;
+    if (t < nextT - step * 0.5) return;
+    var ts = nextT; nextT += step; if (nextT < t - step * 0.5) nextT = t + step;
+    cx.drawImage(f, 0, 0, OW, OH);
+    var vf = new VideoFrame(canvas, { timestamp: Math.round(ts * 1e6), duration: Math.round(1e6 / fps) });
+    enc.encode(vf, { keyFrame: nf % gop === 0 }); vf.close(); nf++;
+    while (enc.encodeQueueSize > 6 && !encErr) await ewk.wait();
+  }, function (p) { setP('px', p * 0.97, '書き出し中… ' + Math.round(p * 100) + '%'); });
+  await enc.flush(); enc.close();
+  if (encErr) throw encErr;
+  mux.finalize();
+  return sink.blob('video/mp4');
+}
+var pxBlob = null, pxName = '';
+$('bProxy').onclick = function () {
+  if (!videoFile) return;
+  var btn = this; btn.disabled = true; $('pxProg').hidden = false; $('pxRes').hidden = true; setP('px', 0, '準備中…'); keepAwake(true); vid.pause();
+  exportProxy().then(function (blob) {
+    pxBlob = blob; pxName = ((S.title || 'maimai') + '_トラッキング用').replace(/[\\/:*?"<>|#&'%]/g, '_') + '.mp4';
+    setP('px', 1, 'できました（' + (blob.size / 1048576).toFixed(1) + 'MB）。保存して、Claude に送ってください。');
+    $('pxRes').hidden = false;
+    $('bPxShare').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([blob], pxName, { type: 'video/mp4' })] }));
+  }).catch(function (e) { console.error(e); $('pxMsg').innerHTML = '<span class="err">書き出せませんでした：' + (e.message || e) + '</span>'; })
+    .then(function () { btn.disabled = false; keepAwake(false); });
+};
+$('bPxSave').onclick = function () { if (!pxBlob) return; var a = el('a', { href: URL.createObjectURL(pxBlob), download: pxName }); document.body.appendChild(a); a.click(); a.remove(); };
+$('bPxShare').onclick = function () { if (!pxBlob) return; navigator.share({ files: [new File([pxBlob], pxName, { type: 'video/mp4' })] }).catch(function () {}); };
+// Claude から受け取った「顔の動きのデータ」（.json）を読み込む → 顔を追いかけるモザイクを足す
+$('inTrack').addEventListener('change', function () {
+  var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+  f.text().then(function (txt) {
+    var d = JSON.parse(txt);
+    if (!d || d.type !== 'handcam-face-track' || !Array.isArray(d.keys) || d.keys.length < 2) throw new Error('顔の動きのデータではないようです');
+    var k = d.keys.filter(function (r) { return Array.isArray(r) && r.length >= 3 && isFinite(r[0]) && isFinite(r[1]) && isFinite(r[2]); })
+      .map(function (r) { return [+(+r[0]).toFixed(3), +(+r[1]).toFixed(4), +(+r[2]).toFixed(4), +(+(r[3] || 0)).toFixed(4), +(+(r[4] || 0)).toFixed(4)]; })
+      .sort(function (a, b) { return a[0] - b[0]; });
+    if (k.length < 2) throw new Error('データの中身が足りません');
+    var dur = +(d.dur || 0), vd = vid.duration || 0;
+    if (videoFile && dur && vd && Math.abs(dur - vd) > 0.6) {
+      if (!confirm('このデータは長さ ' + dur.toFixed(1) + ' 秒の動画のものです。今の動画（' + vd.toFixed(1) + ' 秒）とちがいます。このまま使いますか？')) return;
+    }
+    var mw = 0, mh = 0; k.forEach(function (r) { mw = Math.max(mw, r[3]); mh = Math.max(mh, r[4]); });
+    var m = newMosaic();
+    m.trk = { dur: dur || vd, k: k }; m.ox = 0; m.oy = 0;
+    m.w = Math.min(1, Math.max(0.05, mw * 1.15 || 0.2)); m.h = Math.min(1, Math.max(0.05, mh * 1.15 || 0.3));
+    m.t0 = +Math.max(0, k[0][0] - 0.1).toFixed(2); m.t1 = +(k[k.length - 1][0] + 0.1).toFixed(2);
+    m.x = k[0][1]; m.y = k[0][2]; m.str = Math.max(m.str, 80);
+    S.mz.push(m); mzSel = S.mz.length - 1; save(); buildMosaic();
+    var t = vid.currentTime || 0; if (t < m.t0 || t > m.t1) jump(m.t0 + 0.5);
+    showTip('顔を追いかけるモザイクを足しました');
+  }).catch(function (e) { alert('読み込めませんでした：' + (e.message || e)); });
+});
 $('bExport').onclick = function () {
   var btn = this; btn.disabled = true; $('res').className = 'res'; $('eProg').hidden = false; setP('e', 0, '準備中…'); keepAwake(true);
   vid.pause();
